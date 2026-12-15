@@ -286,3 +286,63 @@ def test_jwt_claims_decoder() -> None:
     payload = base64.urlsafe_b64encode(json.dumps({"UserID": 12345, "exp": 9999999999}).encode()).decode().rstrip("=")
     claims = decode_jwt_claims(f"hdr.{payload}.sig")
     assert claims["UserID"] == 12345
+
+
+def test_connect_via_twin_bridge_verifies_valid_tokens_despite_login_input(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import base64
+    from talkingparents_mcp import talkingparents_api
+
+    payload = base64.urlsafe_b64encode(json.dumps({"UserID": 99999, "exp": 9999999999}).encode()).decode().rstrip("=")
+    valid_jwt = f"hdr.{payload}.sig"
+
+    class FakePage:
+        def evaluate(self, _expr: str):
+            return {
+                "url": "https://app.talkingparents.com/login",
+                "hasLoginInput": True,
+                "authToken": valid_jwt,
+            }
+
+        def wait_for_timeout(self, _ms: int) -> None:
+            pass
+
+        def clear_indicator(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    class FakeClient:
+        def __init__(self, **_kw) -> None:
+            pass
+
+        def get_cookies(self, **_kw):
+            return [{"name": "refreshToken", "value": "ref-abc", "domain": ".talkingparents.com"}]
+
+        def open_context_and_page(self, *_a, **_kw):
+            return None, FakePage(), False
+
+    monkeypatch.setattr(
+        talkingparents_api,
+        "get_twin_bridge_status",
+        lambda **_kw: {"server_manager_online": True, "extension_installed": True, "connected": True, "active_session_count": 1},
+    )
+    monkeypatch.setattr(
+        talkingparents_api,
+        "ensure_twin_bridge_session",
+        lambda *_a, **_kw: {"session_id": "s1", "browser": "chrome", "profile_directory": "Default"},
+    )
+    monkeypatch.setattr(talkingparents_api, "TwinBridgeClient", FakeClient)
+    monkeypatch.setattr(
+        talkingparents_api.TalkingParentsClient,
+        "get_full_user_info",
+        lambda self: {"userID": 99999, "email": "parent@example.test", "firstName": "Parent", "lastName": "Alpha"},
+    )
+
+    vault = TalkingParentsVault(vault_dir=tmp_path / "vault", config_dir=tmp_path / "state", exports_dir=tmp_path / "exports")
+    res = talkingparents_api.connect_via_twin_bridge(browser_id="chrome", profile_directory="Default", vault=vault)
+    assert res["status"] == "connected"
+    assert res["session"]["user_id"] == "99999"
+    assert res["account"]["email"] == "parent@example.test"

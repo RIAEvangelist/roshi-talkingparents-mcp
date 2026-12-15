@@ -230,7 +230,8 @@ def connect_via_twin_bridge(
         }""") or {}
 
         auth_token = str(ls_info.get("authToken") or "")
-        if ls_info.get("hasLoginInput") or (not auth_token and not any(c.get("name") == "refreshToken" for c in cookies)):
+        has_refresh = any(str(c.get("name") or "") == "refreshToken" for c in cookies)
+        if not auth_token and not has_refresh:
             return {
                 "status": "needs_login",
                 "url": str(ls_info.get("url") or TP_APP_ORIGIN),
@@ -266,6 +267,22 @@ def connect_via_twin_bridge(
                     "is_default": True,
                 }
             )
+        except TalkingParentsAuthError as exc:
+            if ls_info.get("hasLoginInput"):
+                try:
+                    _token_file(account_id, config_dir=v.config_dir).unlink(missing_ok=True)
+                except Exception:
+                    pass
+                return {
+                    "status": "needs_login",
+                    "url": str(ls_info.get("url") or TP_APP_ORIGIN),
+                    "message": (
+                        "TalkingParents session in Chrome has expired and needs sign-in. "
+                        "Sign in manually in Chrome at https://app.talkingparents.com/login (including MFA if prompted), "
+                        f"then retry connect_talkingparents_session. ({exc})"
+                    ),
+                }
+            profile_info = {"warning": f"Session saved; profile verification failed ({exc})"}
         except Exception as exc:
             profile_info = {"warning": f"Session saved; profile lookup deferred ({exc})"}
 
