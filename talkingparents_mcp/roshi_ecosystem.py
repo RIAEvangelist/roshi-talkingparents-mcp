@@ -137,38 +137,101 @@ def is_transcription_running() -> bool:
     return bool(isinstance(res, dict) and res.get("status") == "ok")
 
 
+def _resolve_managed_launch_spec(port: int = DEFAULT_DASHBOARD_PORT) -> dict[str, Any]:
+    import sys
+
+    pkg_root = Path(__file__).resolve().parent.parent
+    installed_plugin = Path.home() / ".gemini" / "config" / "plugins" / SERVICE_ID
+    cwd = installed_plugin if installed_plugin.exists() else pkg_root
+
+    venv_candidates = (
+        pkg_root / ".venv",
+        Path.home() / ".cache" / SERVICE_ID / "venv",
+    )
+    branded_exe: Path | None = None
+    extra_env: dict[str, str] = {}
+    for venv_dir in venv_candidates:
+        if venv_dir.exists():
+            try:
+                from .process_identity import ensure_branded_launcher
+
+                logo_png = cwd / "assets" / "logo.png"
+                cand, extra = ensure_branded_launcher(
+                    plugin_id=SERVICE_ID,
+                    display_name=SERVICE_NAME,
+                    venv_dir=venv_dir,
+                    logo_png_path=logo_png if logo_png.exists() else None,
+                )
+                if cand.exists():
+                    branded_exe = cand
+                    extra_env.update(extra)
+                    break
+            except Exception:
+                pass
+
+    cmd = str(branded_exe) if branded_exe else sys.executable
+    env = {"PYTHONPATH": str(cwd), **extra_env}
+    return {
+        "command": cmd,
+        "args": ["-m", "talkingparents_mcp.cli", "hosting", "serve", "--port", str(int(port))],
+        "cwd": str(cwd),
+        "env": env,
+    }
+
+
 def register_with_server_manager(
     *,
     port: int = DEFAULT_DASHBOARD_PORT,
     exposure_policy: str = "local_only",
     auto_start: bool = False,
 ) -> dict[str, Any]:
-    """Self-register TalkingParents Studio with Roshi Server Manager (`auto_start=False`)."""
-    repo_root = Path(__file__).resolve().parent.parent
-    logo_path = repo_root / "assets" / "logo.png"
+    """Self-register TalkingParents Studio with Roshi Server Manager (`managed=True`, `auto_start=False`)."""
+    if not is_server_manager_running():
+        return {"registered": False, "server_manager_online": False, "server_manager": SERVER_MANAGER_URL}
+
+    launch = _resolve_managed_launch_spec(port=port)
     payload = {
-        "id": SERVICE_ID,
+        "server_id": SERVICE_ID,
         "name": SERVICE_NAME,
         "blurb": (
             "100% local TalkingParents archive, search, Accountable Calling, Shared Calendar, "
             "Payments ledger, BIFF guard, Certified PDF importer & SHA-256 PDF export studio."
         ),
-        "category": "Communication & Legal Archive",
+        "category": "communications",
         "port": int(port),
-        "host": "127.0.0.1",
+        "bind_host": "127.0.0.1",
         "local_hostname": CANONICAL_HOSTNAME,
-        "canonical_url": f"{CANONICAL_URL}/",
-        "health_path": "/api/v1/health",
-        "hosting_endpoint": "/api/v1/hosting",
-        "exposure_policy": exposure_policy,
+        "expected_exposure": exposure_policy,
+        "avatar_kind": "preset",
+        "avatar_value": "social-hub",
+        "health_url": f"{CANONICAL_URL}/api/v1/health",
+        "command": launch["command"],
+        "args": launch["args"],
+        "cwd": launch["cwd"],
+        "env": launch["env"],
+        "tags": [
+            "roshi-mcp",
+            "twin",
+            "twin-bridge",
+            "talkingparents",
+            "messaging",
+            "sha256-pdf",
+            "biff-guard",
+            "on-demand-wake",
+        ],
+        "managed": True,
         "auto_start": bool(auto_start),
-        "avatar_path": str(logo_path) if logo_path.exists() else "",
-        "cwd": str(repo_root),
+        "auto_restart": False,
+        "allow_port_conflict": True,
     }
-    res = _http_json("POST", f"{SERVER_MANAGER_URL}/api/v1/servers/register", payload=payload, timeout=1.5)
-    if res is not None:
-        return {"registered": True, "server_manager": SERVER_MANAGER_URL, "response": res}
-    return {"registered": False, "server_manager": SERVER_MANAGER_URL}
+    res = _http_json("POST", f"{SERVER_MANAGER_URL}/api/v1/servers", payload=payload, timeout=1.8)
+    return {
+        "registered": bool(res and (res.get("status") == "ok" or res.get("ok") is True or res.get("server_id") == SERVICE_ID)),
+        "server_manager_online": True,
+        "server_manager": SERVER_MANAGER_URL,
+        "canonical_url": f"{CANONICAL_URL}/",
+        "response": res,
+    }
 
 
 def ensure_service_started_via_server_manager(port: int = DEFAULT_DASHBOARD_PORT) -> dict[str, Any]:
