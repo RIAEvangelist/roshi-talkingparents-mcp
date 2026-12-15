@@ -1,0 +1,11 @@
+{
+  "name": "roshi-talkingparents-marketplace",
+  "owner": { "name": "RIAEvangelist (Roshi)" },
+  "plugins": [
+    {
+      "name": "roshi-talkingparents-mcp",
+      "source": ".",
+      "description": "100% local TalkingParents MCP — all 9 modules, BIFF guard, Certified PDF importer, court-ready SHA-256 PDF generator, and Studio dashboard."
+    }
+  ]
+}

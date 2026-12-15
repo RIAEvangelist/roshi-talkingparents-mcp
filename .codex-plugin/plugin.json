@@ -1,0 +1,12 @@
+{
+  "name": "roshi-talkingparents-mcp",
+  "displayName": "Roshi's TalkingParents MCP",
+  "version": "0.1.0",
+  "description": "100% local TalkingParents MCP — all 9 modules, BIFF de-escalation guard, Certified PDF importer, court-ready SHA-256 PDF exporter, and Studio dashboard.",
+  "mcpServers": {
+    "roshi-talkingparents-mcp": {
+      "command": "python",
+      "args": ["bootstrap_mcp.py"]
+    }
+  }
+}

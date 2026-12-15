@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.RIAEvangelist/roshi-talkingparents-mcp",
+  "description": "100% local TalkingParents MCP — all 9 modules, BIFF de-escalation guard, Certified PDF importer, court-ready SHA-256 PDF generator, SQLite FTS5 vault, CLI, and Studio dashboard.",
+  "repository": {
+    "url": "https://github.com/RIAEvangelist/roshi-talkingparents-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "roshi-talkingparents-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

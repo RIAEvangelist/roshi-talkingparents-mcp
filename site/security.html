@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Safety, BIFF &amp; SHA-256 Integrity — Roshi's TalkingParents MCP</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's TalkingParents MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="modules.html">All 9 Modules</a>
+    <a class="active" href="security.html">Safety &amp; SHA-256</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>Safety, BIFF Guard &amp; SHA-256 Chain of Custody</h1>
+  <div class="grid">
+    <div class="card"><h3>Unalterable Send Gate</h3><p>Every send defaults to <code>dry_run=True</code> with local BIFF scoring. Live transmission requires <code>dry_run=False</code>, <code>confirm=True</code>, and <code>acknowledge_unalterable=True</code>.</p></div>
+    <div class="card"><h3>CLI-Lockable Policy</h3><p>Run <code>roshi-talkingparents-cli policy lock</code> or <code>read-only-on</code> to prevent any AI agent from modifying safety rules, ignore lists, or redaction regexes.</p></div>
+    <div class="card"><h3>Strictly Read-Only Payments</h3><p>All TalkingParents money-transfer, Plaid funding, and checkout write endpoints are permanently blocked in code.</p></div>
+    <div class="card"><h3>Honest Local SHA-256 PDFs</h3><p>Generated PDFs include a prominent cover disclosure distinguishing them from Official TalkingParents 16-digit Certified Records, plus Chain Root SHA-256, <code>MANIFEST_SHA256.json</code>, and <code>.sha256</code> verification sidecars.</p></div>
+    <div class="card"><h3>DPAPI / Local Encrypted Tokens</h3><p>Captured browser tokens live outside source repos under <code>TWiN/Roshi-MCP/talkingparents/state/tokens/</code>, encrypted via Windows DPAPI or owner-only HMAC-CTR-SHA256.</p></div>
+    <div class="card"><h3>Local-Only by Default</h3><p>Binds strictly to <code>127.0.0.1</code> under canonical HTTPS <code>https://roshi.talkingparents.local/</code>. Intranet LAN mode is opt-in and Bearer-authenticated (read-only for LAN guests).</p></div>
+  </div>
+  <footer>
+    <span><a href="modules.html">← All 9 Modules</a></span>
+    <span><a href="setup.html">Setup &amp; CLI →</a></span>
+  </footer>
+</main>
+</body>
+</html>

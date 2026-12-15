@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roshi-talkingparents-mcp"
+version = "0.1.0"
+description = "Roshi's TalkingParents MCP — 100% local TalkingParents archive, SQLite FTS5 search, BIFF de-escalation guard, Accountable Calling, Shared Calendar, Payments ledger, Certified PDF importer, court-ready SHA-256 PDF exporter, CLI, and Studio dashboard."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "RIAEvangelist (Roshi)" },
+]
+keywords = [
+    "talkingparents",
+    "co-parenting",
+    "family-law",
+    "evidence-archive",
+    "chain-of-custody",
+    "sha256",
+    "pdf-export",
+    "biff",
+    "fts5",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "hermes",
+    "antigravity",
+    "claude",
+    "codex",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "mcp>=1.6.0",
+    "httpx>=0.27.0",
+    "pymupdf>=1.25.0",
+]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.48.0"]
+dev = ["pytest>=8.0.0"]
+
+[project.urls]
+Homepage = "https://riaevangelist.github.io/roshi-talkingparents-mcp/"
+Documentation = "https://riaevangelist.github.io/roshi-talkingparents-mcp/"
+Repository = "https://github.com/RIAEvangelist/roshi-talkingparents-mcp"
+Issues = "https://github.com/RIAEvangelist/roshi-talkingparents-mcp/issues"
+
+[project.scripts]
+roshi-talkingparents-mcp = "talkingparents_mcp.server:main"
+roshi-talkingparents-cli = "talkingparents_mcp.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["talkingparents_mcp*"]

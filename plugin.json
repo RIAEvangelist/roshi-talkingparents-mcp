@@ -1,0 +1,27 @@
+{
+  "name": "roshi-talkingparents-mcp",
+  "displayName": "Roshi's TalkingParents MCP",
+  "version": "0.1.0",
+  "description": "100% local TalkingParents MCP powered by TWiN's Bridge MV3 — Unalterable Messaging with BIFF de-escalation guard, Accountable Calling & transcription handoff, Shared Calendar, read-only Payments ledger, Info Library, Personal Journal, Vault Files, Certified PDF Record importer, court-ready local SHA-256 PDF generator, SQLite FTS5 search, CLI, and Studio dashboard.",
+  "author": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "homepage": "https://riaevangelist.github.io/roshi-talkingparents-mcp/",
+  "repository": "https://github.com/RIAEvangelist/roshi-talkingparents-mcp",
+  "logo": "assets/logo.png",
+  "daemon": {
+    "port": 8809,
+    "hostname": "roshi.talkingparents.local",
+    "health_path": "/api/v1/health",
+    "args": ["-m", "talkingparents_mcp.cli", "hosting", "serve", "--port", "8809"]
+  },
+  "suggestedPrompts": [
+    "Connect my signed-in TalkingParents Chrome session via TWiN's Bridge and run talkingparents_doctor",
+    "Sync all TalkingParents threads, Accountable Calling logs, Shared Calendar events, Payments, Info Library, Journal, and Vault files into my local SHA-256 FTS5 vault",
+    "Import an official TalkingParents Certified PDF Record and verify its 16-digit authentication code and SHA-256 hash",
+    "Generate a court-ready local SHA-256 verified PDF archive of our TalkingParents threads for the past 90 days",
+    "Review my draft TalkingParents reply with the local BIFF de-escalation guard before confirming any unalterable send",
+    "Open Roshi's TalkingParents Studio at https://roshi.talkingparents.local/"
+  ]
+}

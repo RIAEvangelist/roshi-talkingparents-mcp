@@ -1,0 +1,8 @@
+{
+  "name": "roshi-talkingparents-mcp",
+  "version": "0.1.0",
+  "description": "100% local TalkingParents MCP — all 9 modules, BIFF guard, Certified PDF importer, local SHA-256 PDF generator, SQLite FTS5 vault, and Studio dashboard.",
+  "author": { "name": "RIAEvangelist (Roshi)" },
+  "license": "MIT",
+  "mcpServers": "./mcp.json"
+}
