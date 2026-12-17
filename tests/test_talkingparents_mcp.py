@@ -346,3 +346,209 @@ def test_connect_via_twin_bridge_verifies_valid_tokens_despite_login_input(
     assert res["status"] == "connected"
     assert res["session"]["user_id"] == "99999"
     assert res["account"]["email"] == "parent@example.test"
+
+
+def test_connect_via_twin_bridge_handles_paused_multi_profile_and_needs_login(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from talkingparents_mcp import talkingparents_api
+    from talkingparents_mcp.twin_bridge_client import TwinBridgeClient, TwinBridgeInstalledButUnavailableError
+
+    # 1. Paused bridge raises TwinBridgeInstalledButUnavailableError -> structured twin_bridge_paused
+    monkeypatch.setattr(
+        talkingparents_api,
+        "get_twin_bridge_status",
+        lambda **_kw: {"server_manager_online": True, "extension_installed": True, "connected": True, "sessions": []},
+    )
+
+    def _raise_paused(*_a, **_kw):
+        raise TwinBridgeInstalledButUnavailableError("TWiN's Bridge is currently paused in your browser toolbar popup.")
+
+    monkeypatch.setattr(talkingparents_api, "ensure_twin_bridge_session", _raise_paused)
+    vault = TalkingParentsVault(vault_dir=tmp_path / "vault", config_dir=tmp_path / "state", exports_dir=tmp_path / "exports")
+    res_paused = talkingparents_api.connect_via_twin_bridge(browser_id="chrome", profile_directory="Default", vault=vault)
+    assert res_paused["status"] == "twin_bridge_paused"
+
+    # 2. Multi-profile auto-selection prefers the profile holding refreshToken, and rejects unverified empty-token login
+    sessions = [
+        {"session_id": "s_work", "browser": "chrome", "profile_directory": "Profile 12", "paused": False, "sse_connected": True},
+        {"session_id": "s_personal", "browser": "chrome", "profile_directory": "Default", "paused": False, "sse_connected": True},
+    ]
+    monkeypatch.setattr(
+        talkingparents_api,
+        "get_twin_bridge_status",
+        lambda **_kw: {
+            "server_manager_online": True,
+            "extension_installed": True,
+            "connected": True,
+            "active_session_count": 2,
+            "sessions": sessions,
+        },
+    )
+    monkeypatch.setattr(talkingparents_api, "ensure_twin_bridge_session", lambda *_a, **_kw: sessions[0])
+    monkeypatch.setattr(talkingparents_api, "resolve_profile_for_account", lambda **_kw: {"resolved": False})
+
+    class MultiFakePage:
+        def evaluate(self, _expr: str):
+            return {"url": "https://app.talkingparents.com/messages", "hasLoginInput": False, "authToken": ""}
+
+        def wait_for_timeout(self, _ms: int) -> None:
+            pass
+
+        def clear_indicator(self) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    selected_sessions: list[str] = []
+
+    class MultiFakeClient:
+        def __init__(self, *, session_id: str = "", **_kw) -> None:
+            self.session_id = session_id
+
+        def get_cookies(self, **_kw):
+            if self.session_id == "s_personal":
+                return [{"name": "refreshToken", "value": "ref-ok", "domain": ".talkingparents.com"}]
+            return []
+
+        def list_tabs(self, **_kw):
+            return []
+
+        def open_context_and_page(self, *_a, **_kw):
+            selected_sessions.append(self.session_id)
+            return None, MultiFakePage(), False
+
+    monkeypatch.setattr(talkingparents_api, "TwinBridgeClient", MultiFakeClient)
+
+    def _fail_auth(self):
+        raise talkingparents_api.TalkingParentsAuthError("Cannot refresh token without UserID claim")
+
+    monkeypatch.setattr(talkingparents_api.TalkingParentsClient, "get_full_user_info", _fail_auth)
+    res_unverified = talkingparents_api.connect_via_twin_bridge(browser_id="chrome", vault=vault)
+    assert selected_sessions == ["s_personal"]
+    assert res_unverified["status"] == "needs_login"
+
+    # 3. TwinBridgeClient.list_tabs returns [] cleanly on timeout and open_context_and_page retries force_new=True
+    calls: list[dict] = []
+    tb_client = TwinBridgeClient(mcp_id="roshi-talkingparents-mcp", session_id="s1")
+
+    def _fake_dispatch(action: str, params=None, **_kw):
+        calls.append({"action": action, "params": dict(params or {})})
+        if action == "tabs.list":
+            raise TimeoutError("tabs.list timed out")
+        if action == "tabs.ensure" and not (params or {}).get("force_new"):
+            raise RuntimeError("tabs.ensure timed out waiting for wedged tab")
+        return {"tab": {"id": 42, "url": "https://app.talkingparents.com/messages"}, "opened_new": True}
+
+    monkeypatch.setattr(tb_client, "dispatch", _fake_dispatch)
+    assert tb_client.list_tabs(domain="talkingparents.com") == []
+    _ctx, page, opened = tb_client.open_context_and_page("https://app.talkingparents.com/messages")
+    assert opened is True
+    assert page.tab_id == 42
+    assert calls[-1]["params"].get("force_new") is True
+
+
+def test_attachment_missing_and_locked_journal_export_and_ecosystem_routes(
+    temp_vault: TalkingParentsVault, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from talkingparents_mcp import roshi_ecosystem
+    from talkingparents_mcp.talkingparents_api import TalkingParentsClient
+
+    # Missing attachment path raises cleanly before transmitting
+    temp_vault.upsert_account({"account_id": "default", "display_name": "Parent Alpha", "is_default": True})
+    talkingparents_api_mod = __import__("talkingparents_mcp.talkingparents_api", fromlist=["save_session_bundle"])
+    talkingparents_api_mod.save_session_bundle(
+        "default", auth_token="hdr.e30.sig", cookies=[], user_id="101", config_dir=temp_vault.config_dir
+    )
+    client = TalkingParentsClient(account_id="default", config_dir=temp_vault.config_dir)
+    with pytest.raises(FileNotFoundError):
+        client.create_message(thread_id="t1", message="Hello", attachment_paths=[str(tmp_path / "does_not_exist.pdf")])
+
+    # Locked exclude_personal_journal_from_exports prevents journal leakage even if requested
+    temp_vault.upsert_journal_entry(
+        {"journal_id": "j99", "title": "Private Reflection", "body": "Strictly private note", "entry_date_utc": "2026-06-01T00:00:00Z"}
+    )
+    pol = TalkingParentsPolicy(locked=True, exclude_personal_journal_from_exports=True)
+    save_policy(pol, temp_vault.config_dir, allow_unlock_from_cli=True)
+    exp = export_verified_pdf(temp_vault, title="Safe Export", include_personal_journal=True)
+    assert exp["journal_excluded_by_policy"] is True
+    assert exp["counts"]["journal_entries"] == 0
+
+    # Ecosystem HTTP endpoints use real Agent Board (/api/health, /api/messages) & Speech (/notify) paths
+    seen: list[tuple[str, str, dict | None]] = []
+
+    def _fake_http(method: str, url: str, payload=None, timeout: float = 0.8):
+        seen.append((method, url, payload))
+        return {"status": "ok"}
+
+    monkeypatch.setattr(roshi_ecosystem, "_http_json", _fake_http)
+    assert roshi_ecosystem.is_agent_board_running() is True
+    roshi_ecosystem.post_agent_board_event("Test alert", channel="#twin-updates", subject="Watch")
+    roshi_ecosystem.notify_speech("Test speech")
+    assert any(u.endswith("/api/health") for _, u, _ in seen)
+    assert any(u.endswith("/api/messages") and (p or {}).get("channel_name") == "twin-updates" for _, u, p in seen)
+    assert any(u.endswith("/notify") for _, u, _ in seen)
+
+
+def test_site_and_repo_conformance() -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    assert (repo_root / "site" / ".nojekyll").is_file()
+    for page_name in ("index.html", "modules.html", "security.html", "tools.html", "setup.html"):
+        html_txt = (repo_root / "site" / page_name).read_text(encoding="utf-8")
+        assert 'property="og:title"' in html_txt
+        assert 'property="og:image"' in html_txt
+        assert "https://github.com/RIAEvangelist/roshi-talkingparents-mcp" in html_txt
+
+    ci_txt = (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "qa" in ci_txt and "dev" in ci_txt and "main" in ci_txt
+    pjson = json.loads((repo_root / "plugin.json").read_text(encoding="utf-8"))
+    assert pjson["daemon"]["port"] == 8809
+    assert pjson["daemon"]["hostname"] == "roshi.talkingparents.local"
+
+
+def test_cli_doctor_and_install_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from talkingparents_mcp import cli, roshi_ecosystem
+
+    monkeypatch.setenv("ROSHI_TALKINGPARENTS_HOME", str(tmp_path / "tp_home"))
+    monkeypatch.setattr(roshi_ecosystem, "is_server_manager_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_environment_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_model_manager_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_agent_board_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_speech_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_transcription_running", lambda: False)
+
+    assert cli.main(["hosting", "install-app"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["installed"] is True
+    assert out["canonical_url"] == "https://roshi.talkingparents.local/"
+
+    assert cli.main(["biff", "Confirming Friday pickup at 5:00 PM at school. Thanks!"]) == 0
+    biff_out = json.loads(capsys.readouterr().out)
+    assert biff_out["risk_level"] == "low"
+
+
+def test_mcp_server_import_and_tools_registered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    from talkingparents_mcp import roshi_ecosystem, server as tp_server
+
+    monkeypatch.setenv("ROSHI_TALKINGPARENTS_HOME", str(tmp_path / "tp_srv"))
+    monkeypatch.setattr(roshi_ecosystem, "is_server_manager_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_environment_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_model_manager_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_agent_board_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_speech_running", lambda: False)
+    monkeypatch.setattr(roshi_ecosystem, "is_transcription_running", lambda: False)
+    monkeypatch.setattr(tp_server, "get_twin_bridge_status", lambda **_kw: {"server_manager_online": False})
+
+    tools = asyncio.run(tp_server.mcp.list_tools())
+    names = {t.name for t in tools}
+    assert len(names) == 26
+    tools_html = (Path(__file__).resolve().parent.parent / "site" / "tools.html").read_text(encoding="utf-8")
+    for tool_name in names:
+        assert tool_name in tools_html
+
+    biff_res = json.loads(tp_server.review_biff_draft("Confirming pickup at 5:00 PM. Thanks!"))
+    assert biff_res["biff"]["risk_level"] == "low"
+    doc_res = json.loads(tp_server.talkingparents_doctor())
+    assert doc_res["canonical_url"] == "https://roshi.talkingparents.local/"

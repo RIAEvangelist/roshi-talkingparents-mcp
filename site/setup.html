@@ -4,23 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Setup &amp; CLI — Roshi's TalkingParents MCP</title>
+  <meta name="description" content="Install and run Roshi's TalkingParents MCP locally across Hermes, OpenClaw, Antigravity, Claude Code, Codex, VS Code, and standalone CLI on Windows, macOS, and Linux." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Setup &amp; CLI — Roshi's TalkingParents MCP" />
+  <meta property="og:description" content="Zero-touch local setup for Hermes, OpenClaw, Antigravity, Claude Code, Codex, VS Code, and standalone CLI." />
+  <meta property="og:url" content="https://riaevangelist.github.io/roshi-talkingparents-mcp/setup.html" />
+  <meta property="og:image" content="https://riaevangelist.github.io/roshi-talkingparents-mcp/assets/roshi-talkingparents-mcp-header.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 <nav class="nav">
-  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's TalkingParents MCP</a>
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi TalkingParents Logo" />Roshi's TalkingParents MCP</a>
   <div class="nav-links">
     <a href="index.html">Overview</a>
     <a href="modules.html">All 9 Modules</a>
     <a href="security.html">Safety &amp; SHA-256</a>
+    <a href="tools.html">MCP Tools</a>
     <a class="active" href="setup.html">Setup &amp; CLI</a>
     <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub ↗</a>
   </div>
 </nav>
 <main class="wrap">
   <h1>Setup &amp; Standalone CLI</h1>
-  <p style="color:var(--muted);">First-class support for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, and local scripts on Windows, macOS, and Linux.</p>
+  <p style="color:var(--muted);">100% local installation on your own machine or private server with first-class support for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>goose</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, and <strong>VS Code</strong> across Windows, macOS, and Linux.</p>
   <h2>MCP Configuration (stdio)</h2>
   <pre>{
   "mcpServers": {
@@ -30,6 +38,13 @@
     }
   }
 }</pre>
+  <h2>Local OS-Native Storage Paths</h2>
+  <ul>
+    <li><strong>Windows:</strong> <code>%LOCALAPPDATA%\TWiN\Roshi-MCP\talkingparents\</code> (<code>state/</code>, <code>vault/</code>, <code>exports/</code>, <code>logs/</code>)</li>
+    <li><strong>macOS:</strong> <code>~/Library/Application Support/TWiN/Roshi-MCP/talkingparents/</code></li>
+    <li><strong>Linux:</strong> <code>${XDG_DATA_HOME:-~/.local/share}/TWiN/Roshi-MCP/talkingparents/</code></li>
+    <li><strong>Overrides:</strong> Set <code>TWIN_ROSHI_HOME</code> or <code>ROSHI_TALKINGPARENTS_HOME</code>.</li>
+  </ul>
   <h2>CLI Commands</h2>
   <pre>roshi-talkingparents-cli doctor
 roshi-talkingparents-cli connect
@@ -40,9 +55,11 @@ roshi-talkingparents-cli export-pdf --title "2026 Verified Archive"
 roshi-talkingparents-cli verify-pdf /path/to/MANIFEST_SHA256.json
 roshi-talkingparents-cli biff "Can we confirm Friday pickup at 5:00 PM?"
 roshi-talkingparents-cli policy lock
-roshi-talkingparents-cli hosting serve --port 8809</pre>
+roshi-talkingparents-cli hosting serve --port 8809
+roshi-talkingparents-cli hosting install-app
+roshi-talkingparents-cli hosting open-dashboard</pre>
   <footer>
-    <span><a href="security.html">← Safety &amp; SHA-256</a></span>
+    <span><a href="tools.html">← MCP Tools</a></span>
     <span><a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository ↗</a></span>
   </footer>
 </main>

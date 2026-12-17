@@ -13,20 +13,28 @@
 </p>
 
 <p align="center">
-  <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/">Documentation Site</a> ·
+  <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/"><strong>Documentation Site</strong></a> ·
   <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/modules.html">All 9 Modules</a> ·
   <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/security.html">Safety &amp; SHA-256 Integrity</a> ·
+  <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/tools.html">MCP Tools</a> ·
   <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/setup.html">Setup &amp; CLI</a> ·
-  <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository</a>
+  <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp"><strong>GitHub Repository</strong></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.1.0-d4a853?style=flat-square" alt="Version 0.1.0" />
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-38bdf8?style=flat-square" alt="Python >= 3.10" />
   <img src="https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-0f172a?style=flat-square" alt="MCP Protocol" />
-  <img src="https://img.shields.io/badge/AI%20Hosts-Hermes%20%7C%20Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20VS%20Code-34d399?style=flat-square" alt="Multi-AI Hosts" />
+  <img src="https://img.shields.io/badge/AI%20Hosts-Hermes%20%7C%20OpenClaw%20%7C%20Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20VS%20Code-34d399?style=flat-square" alt="Multi-AI Hosts" />
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-64748b?style=flat-square" alt="Cross-Platform" />
   <img src="https://img.shields.io/badge/license-MIT-d4a853?style=flat-square" alt="MIT License" />
+</p>
+
+<p align="center">
+  <strong>Available On:</strong>
+  <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository</a> ·
+  <a href="https://pypi.org/project/roshi-talkingparents-mcp/">PyPI (planned)</a> ·
+  <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-talkingparents-mcp">Glama Directory</a>
 </p>
 
 > **100% Local-First Architecture:** `roshi-talkingparents-mcp` is designed to be **installed and run locally on your own machine, device, or private server** — never a cloud SaaS. All TalkingParents records, encrypted session cookies, SQLite FTS5 indexes, audio recordings, and SHA-256 PDF archives stay strictly on hardware you control (optional Intranet/LAN sharing is opt-in only and protected by Bearer authentication).
@@ -80,3 +88,7 @@ roshi-talkingparents-cli hosting open-dashboard
 - **Roshi Environment & Model Manager** (`https://roshi.env.local/` / `https://roshi.models.local/`): Local LLM BIFF rewrite delegation.
 - **Roshi Transcription MCP** (`https://roshi.transcription.local/`): Local GPU speaker diarization for vaulted Accountable Calling recordings.
 - **Roshi Agent Board & Speech MCP** (`https://roshi.board.local/` / `https://roshi.speech.local/`): Coalesced watch-rule alerts for new TalkingParents activity.
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

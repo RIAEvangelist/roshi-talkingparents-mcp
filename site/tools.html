@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MCP Tools Reference — Roshi's TalkingParents MCP</title>
+  <meta name="description" content="Complete reference for all 26 MCP tools in Roshi's TalkingParents MCP: TWiN's Bridge session capture, 9-module FTS5 sync, BIFF guard, Certified PDF importer, and SHA-256 PDF export." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="MCP Tools Reference — Roshi's TalkingParents MCP" />
+  <meta property="og:description" content="All 26 local MCP tools for TalkingParents archiving, search, BIFF screening, Certified PDF importing, and SHA-256 verification." />
+  <meta property="og:url" content="https://riaevangelist.github.io/roshi-talkingparents-mcp/tools.html" />
+  <meta property="og:image" content="https://riaevangelist.github.io/roshi-talkingparents-mcp/assets/roshi-talkingparents-mcp-header.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi TalkingParents Logo" />Roshi's TalkingParents MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="modules.html">All 9 Modules</a>
+    <a href="security.html">Safety &amp; SHA-256</a>
+    <a class="active" href="tools.html">MCP Tools</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>MCP Tools Reference (26 Tools)</h1>
+  <p style="color:var(--muted);">All tools run locally on your own hardware over <code>stdio</code> or Streamable HTTP with zero external cloud dependencies beyond TalkingParents itself.</p>
+  <table>
+    <thead>
+      <tr><th>Tool</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>talkingparents_doctor</code></td><td>Diagnose TWiN's Bridge readiness, session JWT/cookie health, vault counts, safety policy, hosting mode, and ecosystem status.</td></tr>
+      <tr><td><code>connect_talkingparents_session</code></td><td>Capture signed-in Chrome/Edge session (<code>authToken</code> + HttpOnly <code>refreshToken</code>) cleanly via TWiN's Bridge MV3 with zero password prompts.</td></tr>
+      <tr><td><code>sync_talkingparents</code></td><td>Sync all 9 modules into the local SHA-256 SQLite FTS5 vault with automatic headless JWT refresh.</td></tr>
+      <tr><td><code>search_talkingparents_vault</code></td><td>Instant offline FTS5 search across threads, messages, call transcripts, calendar events, payments, info cards, journal, vault files, and Certified PDFs.</td></tr>
+      <tr><td><code>list_threads</code> / <code>get_thread_messages</code></td><td>Browse conversation threads and read messages with UTC timestamps, read receipts, attachments, and per-item SHA-256 hashes.</td></tr>
+      <tr><td><code>review_biff_draft</code></td><td>Run local BIFF (Brief, Informative, Friendly, Firm) scoring plus optional local LLM rewrite via Roshi Environment / Model Manager.</td></tr>
+      <tr><td><code>send_talkingparents_message</code></td><td>Dry-run-first composer requiring <code>dry_run=False</code>, <code>confirm=True</code>, and <code>acknowledge_unalterable=True</code>.</td></tr>
+      <tr><td><code>manage_drafts</code></td><td>Save, inspect, list, and delete local BIFF-screened message drafts.</td></tr>
+      <tr><td><code>list_calls</code> / <code>transcribe_call_recording</code></td><td>List Accountable Calling logs and hand off archived audio recordings to <code>roshi-transcription-mcp</code> for speaker diarization.</td></tr>
+      <tr><td><code>list_calendar_events</code> / <code>create_calendar_event</code></td><td>Browse Shared Calendar events or preview/create calendar entries (dry-run by default).</td></tr>
+      <tr><td><code>list_payments</code></td><td>Browse strictly read-only Accountable Payments ledger entries and totals.</td></tr>
+      <tr><td><code>list_info_library</code> / <code>list_vault_files</code> / <code>list_records</code></td><td>Inspect Info Library cards, Vault files, Official 16-digit Certified PDFs, and Local SHA-256 Exports.</td></tr>
+      <tr><td><code>list_journal_entries</code> / <code>create_journal_entry</code></td><td>Manage private Personal Journal entries (excluded from exports unless explicitly opted in and unlocked).</td></tr>
+      <tr><td><code>import_talkingparents_archive</code></td><td>Import Official TalkingParents Certified PDFs (16-digit auth code + SHA-256), JSON, CSV, ZIP archives, or directories.</td></tr>
+      <tr><td><code>export_verified_pdf_archive</code> / <code>verify_pdf_archive</code></td><td>Generate court-ready Local SHA-256 Verified PDFs + <code>MANIFEST_SHA256.json</code> + <code>.sha256</code> sidecar, and verify bundle integrity offline.</td></tr>
+      <tr><td><code>manage_watch_rules</code> / <code>manage_privacy_policy</code></td><td>Configure watch alerts (Agent Board + Speech MCP) and inspect/update non-locked safety policy fields.</td></tr>
+      <tr><td><code>manage_hosting</code> / <code>open_dashboard</code></td><td>Switch Local-Only vs Bearer-authenticated Intranet (LAN) mode and launch Studio at <code>https://roshi.talkingparents.local/</code>.</td></tr>
+    </tbody>
+  </table>
+  <footer>
+    <span><a href="security.html">← Safety &amp; SHA-256</a> · <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository</a></span>
+    <span><a href="setup.html">Setup &amp; CLI →</a></span>
+  </footer>
+</main>
+</body>
+</html>

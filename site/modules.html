@@ -4,23 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>All 9 Modules — Roshi's TalkingParents MCP</title>
+  <meta name="description" content="Explore all 9 local TalkingParents modules synced into SQLite FTS5 via TWiN's Bridge MV3: Messages, Attachments, Accountable Calling, Shared Calendar, Read-Only Payments, Info Library, Personal Journal, Vault, and Certified Records." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="All 9 Modules — Roshi's TalkingParents MCP" />
+  <meta property="og:description" content="100% local SQLite FTS5 sync across all 9 TalkingParents modules with strictly read-only Accountable Payments and Accountable Calling diarization handoff." />
+  <meta property="og:url" content="https://riaevangelist.github.io/roshi-talkingparents-mcp/modules.html" />
+  <meta property="og:image" content="https://riaevangelist.github.io/roshi-talkingparents-mcp/assets/roshi-talkingparents-mcp-header.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 <nav class="nav">
-  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's TalkingParents MCP</a>
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi TalkingParents Logo" />Roshi's TalkingParents MCP</a>
   <div class="nav-links">
     <a href="index.html">Overview</a>
     <a class="active" href="modules.html">All 9 Modules</a>
     <a href="security.html">Safety &amp; SHA-256</a>
+    <a href="tools.html">MCP Tools</a>
     <a href="setup.html">Setup &amp; CLI</a>
     <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub ↗</a>
   </div>
 </nav>
 <main class="wrap">
   <h1>All 9 TalkingParents Modules</h1>
-  <p style="color:var(--muted);">Synced into one local SHA-256 SQLite FTS5 vault via TWiN's Bridge MV3 + authenticated TalkingParents REST endpoints (<code>tpapi.talkingparents.com</code>).</p>
+  <p style="color:var(--muted);">Synced locally on your own hardware into one SHA-256 SQLite FTS5 vault via TWiN's Bridge MV3 + authenticated TalkingParents REST endpoints (<code>tpapi.talkingparents.com</code>).</p>
   <div class="grid">
     <div class="card"><h3>1. Secure Messaging</h3><p>Threads, unalterable messages, exact UTC + local timestamps, viewed read receipts, sentiment scores, and BIFF-screened drafting.</p></div>
     <div class="card"><h3>2. Attachments</h3><p>Case attachment index + optional local SHA-256 binary archiving with deduplicated blob storage.</p></div>
@@ -28,12 +36,12 @@
     <div class="card"><h3>4. Shared Calendar</h3><p>Custody schedules, exchanges, appointments, recurring series, and dry-run-first event creation.</p></div>
     <div class="card"><h3>5. Accountable Payments</h3><p><strong>Strictly read-only</strong> financial ledger &amp; payment request archive. Zero money-transfer mutations allowed.</p></div>
     <div class="card"><h3>6. Info Library</h3><p>Shared child care cards (medical, school, insurance, emergency contacts, sizes) indexed for instant search.</p></div>
-    <div class="card"><h3>7. Personal Journal</h3><p>Private owner notes kept strictly excluded from shared exports unless explicitly opted in.</p></div>
+    <div class="card"><h3>7. Personal Journal</h3><p>Private owner notes kept strictly excluded from shared exports unless explicitly opted in (and blocked when CLI-locked).</p></div>
     <div class="card"><h3>8. Vault Files</h3><p>Private and shared Vault folders &amp; documents cataloged with SHA-256 integrity tracking.</p></div>
     <div class="card"><h3>9. Certified &amp; Local PDF Records</h3><p>Import Official 16-digit Authenticated PDFs OR generate court-ready Local SHA-256 Verified PDF archives with <code>MANIFEST_SHA256.json</code>.</p></div>
   </div>
   <footer>
-    <span><a href="index.html">← Overview</a></span>
+    <span><a href="index.html">← Overview</a> · <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository</a></span>
     <span><a href="security.html">Safety &amp; SHA-256 Integrity →</a></span>
   </footer>
 </main>
