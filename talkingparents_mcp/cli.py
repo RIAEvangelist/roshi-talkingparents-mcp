@@ -10,7 +10,7 @@ from typing import Any
 from . import CANONICAL_URL, DEFAULT_DASHBOARD_PORT, SERVICE_ID, SERVICE_NAME, __version__
 from .biff_guard import analyze_biff
 from .dashboard import serve_dashboard
-from .desktop_app import open_dashboard_window
+from .desktop_app import mark_app_install_state, open_dashboard_window
 from .hosting import disable_intranet, enable_intranet, get_hosting_status, rotate_token
 from .importers import import_path
 from .pdf_export import export_verified_pdf, verify_export_bundle
@@ -77,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_host = sub.add_parser("hosting", help="Manage Local-Only / Intranet Studio daemon")
     p_host.add_argument(
         "action",
-        choices=["status", "serve", "start", "enable-intranet", "disable-intranet", "rotate-token", "open-dashboard"],
+        choices=["status", "serve", "start", "enable-intranet", "disable-intranet", "rotate-token", "open-dashboard", "install-app"],
     )
     p_host.add_argument("--port", type=int, default=DEFAULT_DASHBOARD_PORT)
     return p
@@ -195,6 +195,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.action == "open-dashboard":
             _out(open_dashboard_window(port=args.port))
+            return 0
+        if args.action == "install-app":
+            _out(mark_app_install_state(installed=True, state_dir=v.config_dir))
             return 0
         if args.action in ("serve", "start"):
             serve_dashboard(port=args.port)

@@ -254,6 +254,7 @@ DASHBOARD_HTML = r"""<!doctype html>
       <button class="btn" title="Toggle Right Inspector" onclick="togglePanel('right')">◨</button>
       <button class="btn" title="Theater Mode (T)" onclick="toggleTheater()">Theater</button>
       <button class="btn" title="Fullscreen (F)" onclick="toggleFullscreen()">Fullscreen</button>
+      <button class="btn btn-cyan" id="installAppBtn" style="display:none;" onclick="openInstallModal()">Install App</button>
       <button class="btn btn-gold" onclick="triggerSync()">Sync Live</button>
     </div>
   </header>
@@ -707,6 +708,7 @@ async function setHosting(action) {
   await refreshOverview();
   renderCurrentTab();
 }
+function openInstallModal() { if (isCanonicalOrigin()) document.getElementById('installModal').classList.add('show'); }
 async function dismissInstallModal() {
   document.getElementById('installModal').classList.remove('show');
   await api('/api/v1/app/dismiss-install', { method: 'POST', body: '{}' });
@@ -715,6 +717,19 @@ async function confirmInstallApp() {
   if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); }
   await api('/api/v1/app/install', { method: 'POST', body: '{}' });
   document.getElementById('installModal').classList.remove('show');
+  const btn = document.getElementById('installAppBtn');
+  if (btn) btn.style.display = 'none';
+}
+async function checkAppInstallPrompt() {
+  if (!isCanonicalOrigin()) return;
+  try {
+    const st = await api('/api/v1/app/status');
+    const btn = document.getElementById('installAppBtn');
+    if (!st.installed) {
+      if (btn) btn.style.display = 'inline-block';
+      if (!st.dismissed) openInstallModal();
+    }
+  } catch {}
 }
 
 restorePanels();
@@ -724,6 +739,7 @@ if ('serviceWorker' in navigator && isCanonicalOrigin()) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 renderCurrentTab();
+checkAppInstallPrompt();
 </script>
 </body>
 </html>
@@ -821,6 +837,7 @@ class _StudioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/v1/overview":
+            bound_port = int(self.server.server_address[1]) if getattr(self, "server", None) else DEFAULT_DASHBOARD_PORT
             self._send_json(
                 {
                     "service_id": SERVICE_ID,
@@ -830,7 +847,7 @@ class _StudioHandler(BaseHTTPRequestHandler):
                     "session": get_session_health("default", config_dir=self.vault.config_dir),
                     "twin_bridge": get_twin_bridge_status(mcp_id=SERVICE_ID),
                     "policy": load_policy(self.vault.config_dir).to_dict(),
-                    "hosting": get_hosting_status(self.vault.config_dir),
+                    "hosting": get_hosting_status(self.vault.config_dir, port=bound_port),
                     "ecosystem": get_ecosystem_status(),
                 }
             )
@@ -879,7 +896,8 @@ class _StudioHandler(BaseHTTPRequestHandler):
             self._send_json({"policy": load_policy(self.vault.config_dir).to_dict()})
             return
         if path == "/api/v1/hosting":
-            self._send_json(get_hosting_status(self.vault.config_dir))
+            bound_port = int(self.server.server_address[1]) if getattr(self, "server", None) else DEFAULT_DASHBOARD_PORT
+            self._send_json(get_hosting_status(self.vault.config_dir, port=bound_port))
             return
         if path == "/api/v1/app/status":
             self._send_json(get_app_install_status(self.vault.config_dir))
@@ -970,15 +988,16 @@ class _StudioHandler(BaseHTTPRequestHandler):
                 self._send_json({"status": "policy_locked", "error": str(exc)}, status=403)
             return
         if path == "/api/v1/hosting":
+            bound_port = int(self.server.server_address[1]) if getattr(self, "server", None) else DEFAULT_DASHBOARD_PORT
             act = str(body.get("action") or body.get("mode") or "status").strip().lower()
             if act in ("enable_intranet", "intranet"):
-                self._send_json(enable_intranet(self.vault.config_dir))
+                self._send_json(enable_intranet(self.vault.config_dir, port=bound_port))
             elif act in ("disable_intranet", "local_only"):
-                self._send_json(disable_intranet(self.vault.config_dir))
+                self._send_json(disable_intranet(self.vault.config_dir, port=bound_port))
             elif act == "rotate_token":
-                self._send_json(rotate_token(self.vault.config_dir))
+                self._send_json(rotate_token(self.vault.config_dir, port=bound_port))
             else:
-                self._send_json(get_hosting_status(self.vault.config_dir))
+                self._send_json(get_hosting_status(self.vault.config_dir, port=bound_port))
             return
         if path == "/api/v1/app/install":
             self._send_json(mark_app_install_state(installed=True, state_dir=self.vault.config_dir))

@@ -504,6 +504,31 @@ class TwinBridgeClient:
         )
         return sanitize_playwright_cookies((res or {}).get("cookies") or [])
 
+    def list_tabs(
+        self,
+        *,
+        url_prefix: str = "",
+        domain: str = "",
+        timeout: float = 10.0,
+        raise_on_timeout: bool = False,
+    ) -> list[dict[str, Any]]:
+        """List open browser tabs via TWiN's Bridge with a bounded timeout (safe against wedged-tab hangs)."""
+        params: dict[str, Any] = {}
+        if url_prefix:
+            params["url_prefix"] = url_prefix
+        if domain:
+            params["domain"] = domain
+        try:
+            res = self.dispatch("tabs.list", params, timeout=float(timeout))
+            return [t for t in ((res or {}).get("tabs") or []) if isinstance(t, dict) and t.get("id")]
+        except (TwinBridgeUnavailableError, TwinBridgeInstalledButUnavailableError):
+            raise
+        except Exception as exc:
+            if raise_on_timeout or "timed out" not in str(exc).lower():
+                if raise_on_timeout:
+                    raise
+            return []
+
     def ensure_tab(
         self,
         url: str,
@@ -511,19 +536,23 @@ class TwinBridgeClient:
         match_prefixes: list[str] | None = None,
         activate: bool = True,
         navigate_if_different: bool = False,
+        force_new: bool = False,
         indicator: dict[str, Any] | None = None,
-        timeout: float = 40.0,
+        timeout: float = 25.0,
     ) -> tuple[dict[str, Any], bool]:
+        payload: dict[str, Any] = {
+            "url": url,
+            "match_prefixes": match_prefixes,
+            "activate": activate,
+            "navigate_if_different": navigate_if_different,
+            "indicator": indicator,
+            "timeout_ms": int(timeout * 1000),
+        }
+        if force_new:
+            payload["force_new"] = True
         res = self.dispatch(
             "tabs.ensure",
-            {
-                "url": url,
-                "match_prefixes": match_prefixes,
-                "activate": activate,
-                "navigate_if_different": navigate_if_different,
-                "indicator": indicator,
-                "timeout_ms": int(timeout * 1000),
-            },
+            payload,
             timeout=timeout + 5.0,
         )
         tab = (res or {}).get("tab") or {}
@@ -534,20 +563,40 @@ class TwinBridgeClient:
         target_url: str,
         *,
         match_prefixes: list[str] | None = None,
-        activate: bool = True,
+        activate: bool = False,
+        force_new: bool = False,
         service_name: str = "TWiN's Bridge",
         status_text: str = "Agent Active",
+        timeout: float = 25.0,
     ) -> tuple["TwinBridgeContext", "TwinBridgePage", bool]:
-        tab, opened_new = self.ensure_tab(
-            target_url,
-            match_prefixes=match_prefixes,
-            activate=activate,
-            indicator={
-                "serviceName": service_name,
-                "statusText": status_text,
-                "mode": "active",
-            },
-        )
+        indicator = {
+            "serviceName": service_name,
+            "statusText": status_text,
+            "mode": "active",
+        }
+        try:
+            tab, opened_new = self.ensure_tab(
+                target_url,
+                match_prefixes=match_prefixes,
+                activate=activate,
+                force_new=force_new,
+                indicator=indicator,
+                timeout=timeout,
+            )
+        except (TwinBridgeUnavailableError, TwinBridgeInstalledButUnavailableError):
+            raise
+        except Exception as exc:
+            if force_new or "timed out" not in str(exc).lower():
+                raise
+            # Recover cleanly when an existing tab or tab-listing probe wedged
+            tab, opened_new = self.ensure_tab(
+                target_url,
+                match_prefixes=match_prefixes,
+                activate=activate,
+                force_new=True,
+                indicator=indicator,
+                timeout=timeout,
+            )
         ctx = TwinBridgeContext(self)
         page = TwinBridgePage(self, int(tab["id"]), initial_url=str(tab.get("url") or target_url))
         return ctx, page, opened_new
@@ -869,10 +918,10 @@ class TwinBridgeContext:
 
     @property
     def pages(self) -> list[TwinBridgePage]:
-        res = self.client.dispatch("tabs.list", {})
+        tabs = self.client.list_tabs(timeout=10.0)
         return [
             TwinBridgePage(self.client, int(t["id"]), initial_url=str(t.get("url") or ""))
-            for t in (res or {}).get("tabs") or []
+            for t in tabs
             if t.get("id")
         ]
 

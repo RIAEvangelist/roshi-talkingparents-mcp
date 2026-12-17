@@ -10,7 +10,10 @@ import json
 import sys
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer as FastMCP
+except ImportError:  # pragma: no cover - mcp 1.x fallback
+    from mcp.server.fastmcp import FastMCP  # type: ignore[no-redef]
 
 from . import CANONICAL_URL, DEFAULT_DASHBOARD_PORT, SERVICE_ID, SERVICE_NAME, SUPPORTED_MODULES, __version__
 from .biff_guard import analyze_biff

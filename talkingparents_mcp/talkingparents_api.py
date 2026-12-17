@@ -28,6 +28,7 @@ import httpx
 
 from . import SUPPORTED_MODULES
 from .biff_guard import analyze_biff
+from .browser_profiles import resolve_profile_for_account
 from .config import (
     TP_API_ORIGIN,
     TP_APP_ORIGIN,
@@ -42,6 +43,7 @@ from .policy import PolicyViolationError, load_policy
 from .roshi_ecosystem import request_local_llm_biff_rewrite
 from .twin_bridge_client import (
     TwinBridgeClient,
+    TwinBridgeInstalledButUnavailableError,
     TwinBridgeUnavailableError,
     build_httpx_cookies,
     ensure_twin_bridge_session,
@@ -145,6 +147,59 @@ def get_session_health(account_id: str = "default", config_dir: Path | None = No
     }
 
 
+def _pick_signed_in_bridge_session(
+    st: dict[str, Any],
+    *,
+    browser_id: str,
+    profile_directory: str,
+    account_hint: str,
+    default_session: dict[str, Any],
+) -> tuple[dict[str, Any], list[dict[str, Any]] | None]:
+    """When no profile is explicitly pinned and multiple Chrome profiles are active, prefer the one signed into TalkingParents."""
+    if profile_directory or account_hint:
+        return default_session, None
+    bid_low = (browser_id or "").strip().lower()
+    candidates = [
+        s
+        for s in (st.get("sessions") or [])
+        if isinstance(s, dict)
+        and not s.get("paused")
+        and s.get("sse_connected", True)
+        and (not bid_low or str(s.get("browser") or "").lower() == bid_low)
+    ]
+    if len(candidates) <= 1:
+        return default_session, None
+
+    # Check candidate profiles with a tight cookie/tab probe so multi-profile Chrome picks the TalkingParents profile cleanly.
+    ordered = [default_session] + [s for s in candidates if s.get("session_id") != default_session.get("session_id")]
+    tab_match: dict[str, Any] | None = None
+    for cand in ordered:
+        probe_client = TwinBridgeClient(
+            mcp_id="roshi-talkingparents-mcp",
+            session_id=str(cand.get("session_id") or ""),
+            browser_id=str(cand.get("browser") or browser_id or ""),
+            profile_directory=str(cand.get("profile_directory") or ""),
+            account_hint=account_hint,
+        )
+        try:
+            cookies = probe_client.get_cookies(
+                domains=["talkingparents.com", "app.talkingparents.com", "tpapi.talkingparents.com"],
+                timeout=6.0,
+            )
+            if any(str(c.get("name") or "") == "refreshToken" for c in cookies):
+                return cand, cookies
+        except Exception:
+            pass
+        if tab_match is None:
+            try:
+                tabs = probe_client.list_tabs(domain="talkingparents.com", timeout=5.0)
+                if tabs:
+                    tab_match = cand
+            except Exception:
+                pass
+    return (tab_match or default_session), None
+
+
 def connect_via_twin_bridge(
     *,
     account_id: str = "default",
@@ -155,9 +210,25 @@ def connect_via_twin_bridge(
 ) -> dict[str, Any]:
     """Capture TalkingParents session (`refreshToken` cookie + `authToken`) cleanly via TWiN's Bridge MV3."""
     v = vault or TalkingParentsVault()
+    resolved_prof = profile_directory
+    resolved_browser = browser_id
+    if not resolved_prof:
+        try:
+            resolved = resolve_profile_for_account(
+                account_hint=account_hint or account_id,
+                profile_directory=None,
+                browser_id=browser_id or "chrome",
+                mcp_id="roshi-talkingparents-mcp",
+            )
+            if resolved.get("resolved") and resolved.get("profile_directory"):
+                resolved_prof = str(resolved["profile_directory"])
+                resolved_browser = str(resolved.get("browser") or browser_id or "chrome")
+        except Exception:
+            pass
+
     st = get_twin_bridge_status(
-        browser_id=browser_id or None,
-        profile_directory=profile_directory or None,
+        browser_id=resolved_browser or None,
+        profile_directory=resolved_prof or None,
         account_hint=account_hint or None,
         mcp_id="roshi-talkingparents-mcp",
     )
@@ -167,13 +238,20 @@ def connect_via_twin_bridge(
             "message": "Roshi Server Manager is offline. Start roshi-server-manager-mcp or import Certified PDFs offline.",
         }
 
-    session = ensure_twin_bridge_session(
-        TP_MESSAGES_URL,
-        browser_id=browser_id or None,
-        profile_directory=profile_directory or None,
-        account_hint=account_hint or None,
-        mcp_id="roshi-talkingparents-mcp",
-    )
+    try:
+        session = ensure_twin_bridge_session(
+            TP_MESSAGES_URL,
+            browser_id=resolved_browser or None,
+            profile_directory=resolved_prof or None,
+            account_hint=account_hint or None,
+            mcp_id="roshi-talkingparents-mcp",
+            raise_if_installed=True,
+        )
+    except TwinBridgeInstalledButUnavailableError as exc:
+        msg = str(exc)
+        status = "twin_bridge_paused" if "paused" in msg.lower() else "twin_bridge_unavailable"
+        return {"status": status, "error": msg, "message": msg}
+
     if not session:
         return {
             "status": "twin_bridge_unavailable",
@@ -189,20 +267,32 @@ def connect_via_twin_bridge(
             ),
         }
 
+    session, prefetched_cookies = _pick_signed_in_bridge_session(
+        st,
+        browser_id=resolved_browser,
+        profile_directory=resolved_prof,
+        account_hint=account_hint,
+        default_session=session,
+    )
+
     client = TwinBridgeClient(
         mcp_id="roshi-talkingparents-mcp",
         session_id=str(session.get("session_id") or ""),
-        browser_id=str(session.get("browser") or browser_id or ""),
-        profile_directory=str(session.get("profile_directory") or profile_directory or ""),
+        browser_id=str(session.get("browser") or resolved_browser or ""),
+        profile_directory=str(session.get("profile_directory") or resolved_prof or ""),
         account_hint=account_hint,
     )
 
     page = None
     opened_new = False
     try:
-        cookies = client.get_cookies(
-            domains=["talkingparents.com", "app.talkingparents.com", "tpapi.talkingparents.com"],
-            timeout=15.0,
+        cookies = (
+            prefetched_cookies
+            if prefetched_cookies is not None
+            else client.get_cookies(
+                domains=["talkingparents.com", "app.talkingparents.com", "tpapi.talkingparents.com"],
+                timeout=15.0,
+            )
         )
         _ctx, page, opened_new = client.open_context_and_page(
             TP_MESSAGES_URL,
@@ -250,7 +340,7 @@ def connect_via_twin_bridge(
         )
         # Verify with GetFullUserInfo and record account metadata
         api = TalkingParentsClient(account_id=account_id, config_dir=v.config_dir)
-        profile_info = {}
+        verification_warning = ""
         try:
             profile_info = api.get_full_user_info()
             v.upsert_account(
@@ -262,13 +352,13 @@ def connect_via_twin_bridge(
                     "case_id": str(profile_info.get("caseID") or ""),
                     "timezone": str(profile_info.get("timeZoneIdentifier") or ""),
                     "plan_name": str(profile_info.get("subscriptionPlanName") or ""),
-                    "browser": str(session.get("browser") or browser_id),
-                    "profile_directory": str(session.get("profile_directory") or profile_directory),
+                    "browser": str(session.get("browser") or resolved_browser),
+                    "profile_directory": str(session.get("profile_directory") or resolved_prof),
                     "is_default": True,
                 }
             )
         except TalkingParentsAuthError as exc:
-            if ls_info.get("hasLoginInput"):
+            if ls_info.get("hasLoginInput") or not auth_token:
                 try:
                     _token_file(account_id, config_dir=v.config_dir).unlink(missing_ok=True)
                 except Exception:
@@ -282,20 +372,32 @@ def connect_via_twin_bridge(
                         f"then retry connect_talkingparents_session. ({exc})"
                     ),
                 }
-            profile_info = {"warning": f"Session saved; profile verification failed ({exc})"}
+            verification_warning = f"Session saved; profile verification failed ({exc})"
         except Exception as exc:
-            profile_info = {"warning": f"Session saved; profile lookup deferred ({exc})"}
+            verification_warning = f"Session saved; profile lookup deferred ({exc})"
 
-        return {
+        result: dict[str, Any] = {
             "status": "connected",
             "transport": "twin_bridge",
             "session": saved,
             "account": v.get_account(account_id),
         }
+        if verification_warning:
+            result["verification_warning"] = verification_warning
+        return result
+    except TwinBridgeInstalledButUnavailableError as exc:
+        msg = str(exc)
+        status = "twin_bridge_paused" if "paused" in msg.lower() else "twin_bridge_unavailable"
+        return {"status": status, "error": msg, "message": msg}
     except TwinBridgeUnavailableError as exc:
         return {"status": "twin_bridge_unavailable", "error": str(exc)}
+    except TimeoutError as exc:
+        return {"status": "twin_bridge_timeout", "error": str(exc)}
     except Exception as exc:
-        return {"status": "bridge_error", "error": str(exc)}
+        err = str(exc)
+        if "timed out" in err.lower():
+            return {"status": "twin_bridge_timeout", "error": err}
+        return {"status": "bridge_error", "error": err}
     finally:
         if page is not None:
             try:
@@ -492,10 +594,11 @@ class TalkingParentsClient:
         try:
             for p_str in attachment_paths or []:
                 p = Path(p_str).expanduser().resolve()
-                if p.is_file():
-                    fh = p.open("rb")
-                    open_handles.append(fh)
-                    files_payload.append(("Files", (p.name, fh)))
+                if not p.is_file():
+                    raise FileNotFoundError(f"Attachment not found: {p}")
+                fh = p.open("rb")
+                open_handles.append(fh)
+                files_payload.append(("Files", (p.name, fh)))
             res = self._request(
                 "POST",
                 "/web/api/Messaging/CreateMessage",
@@ -525,10 +628,11 @@ class TalkingParentsClient:
         try:
             for p_str in attachment_paths or []:
                 p = Path(p_str).expanduser().resolve()
-                if p.is_file():
-                    fh = p.open("rb")
-                    open_handles.append(fh)
-                    files_payload.append(("Files", (p.name, fh)))
+                if not p.is_file():
+                    raise FileNotFoundError(f"Attachment not found: {p}")
+                fh = p.open("rb")
+                open_handles.append(fh)
+                files_payload.append(("Files", (p.name, fh)))
             res = self._request(
                 "POST",
                 "/web/api/Messaging/CreateConversation",

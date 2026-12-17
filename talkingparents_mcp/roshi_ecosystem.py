@@ -123,7 +123,7 @@ def is_environment_running() -> bool:
 
 
 def is_agent_board_running() -> bool:
-    res = _http_json("GET", f"{AGENT_BOARD_URL}/api/v1/health", timeout=0.45)
+    res = _http_json("GET", f"{AGENT_BOARD_URL}/api/health", timeout=0.45)
     return bool(isinstance(res, dict) and res.get("status") == "ok")
 
 
@@ -263,7 +263,7 @@ def ensure_canonical_hostname_viable(
     if dns_ok:
         req = urllib.request.Request(f"https://{hostname}/api/v1/health", method="GET")
         try:
-            with get_local_opener().open(req, timeout=1.5) as resp:
+            with get_local_opener().open(req, timeout=3.0) as resp:
                 https_status = int(resp.status)
                 https_ok = 200 <= https_status < 300
         except Exception:
@@ -274,7 +274,7 @@ def ensure_canonical_hostname_viable(
         if dns_ok:
             req = urllib.request.Request(f"https://{hostname}/api/v1/health", method="GET")
             try:
-                with get_local_opener().open(req, timeout=1.5) as resp:
+                with get_local_opener().open(req, timeout=3.0) as resp:
                     https_status = int(resp.status)
                     https_ok = 200 <= https_status < 300
             except Exception:
@@ -295,8 +295,8 @@ def notify_speech(message: str, *, event_type: str = "alert") -> dict[str, Any]:
     """Send a concise spoken notification via `roshi-speech-mcp` if running."""
     res = _http_json(
         "POST",
-        f"{SPEECH_DAEMON_URL}/api/v1/notify",
-        payload={"message": message, "event_type": event_type, "source": SERVICE_ID},
+        f"{SPEECH_DAEMON_URL}/notify",
+        payload={"message": message, "event_type": event_type, "title": SERVICE_NAME},
         timeout=1.2,
     )
     return {"sent": bool(res is not None), "response": res}
@@ -309,13 +309,15 @@ def post_agent_board_event(
     subject: str = "TalkingParents Update",
 ) -> dict[str, Any]:
     """Publish a concise event or watch alert to `roshi-agent-board-mcp` if running."""
+    clean_channel = str(channel or "announcements").lstrip("#") or "announcements"
     res = _http_json(
         "POST",
-        f"{AGENT_BOARD_URL}/api/v1/messages",
+        f"{AGENT_BOARD_URL}/api/messages",
         payload={
-            "sender": f"@{SERVICE_ID}",
+            "sender_id": f"@{SERVICE_ID}",
             "scope": "channel",
-            "channel": channel,
+            "channel_name": clean_channel,
+            "topic": "talkingparents.watch",
             "subject": subject,
             "body": body,
         },
@@ -399,16 +401,40 @@ def request_transcription_handoff(
         "POST",
         f"{TRANSCRIPTION_URL}/api/v1/jobs",
         payload=payload,
-        timeout=3.0,
+        timeout=2.0,
     )
     if res is not None:
         return {"submitted": True, "transcription_url": f"{TRANSCRIPTION_URL}/", "job": res}
+
+    plugin_installed = (Path.home() / ".gemini" / "config" / "plugins" / "roshi-transcription-mcp").is_dir()
+    daemon_online = is_transcription_running()
+    if plugin_installed or daemon_online:
+        return {
+            "submitted": False,
+            "status": "ready_for_mcp_handoff",
+            "transcription_url": f"{TRANSCRIPTION_URL}/",
+            "transcription_daemon_online": daemon_online,
+            "plugin_installed": plugin_installed,
+            "recommended_mcp_call": {
+                "server": "roshi-transcription-mcp",
+                "tool": "transcribe_and_diarize",
+                "arguments": {
+                    "audio_path": str(audio_path),
+                    "roster": list(roster or []),
+                },
+            },
+            "message": (
+                "Roshi Transcription MCP is available; invoke its `transcribe_and_diarize` MCP tool "
+                "with `audio_path` and `roster` for GPU speaker diarization and court-reporter formatting."
+            ),
+        }
     return {
         "submitted": False,
+        "status": "transcription_mcp_unavailable",
         "transcription_url": f"{TRANSCRIPTION_URL}/",
         "message": (
-            "Roshi Transcription MCP is not currently running on https://roshi.transcription.local/. "
-            "Start it via Roshi Environment or Server Manager, or call roshi-transcription-mcp directly with audio_path."
+            "Roshi Transcription MCP is not currently installed or running on https://roshi.transcription.local/. "
+            "Install or start it via Roshi Environment (`https://roshi.env.local/`), or pass `audio_path` directly."
         ),
         "audio_path": str(audio_path),
     }
