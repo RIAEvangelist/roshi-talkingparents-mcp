@@ -31,6 +31,18 @@ SPEECH_DAEMON_URL = os.environ.get("ROSHI_SPEECH_DAEMON_URL", "https://roshi.spe
 AGENT_BOARD_URL = os.environ.get("ROSHI_AGENT_BOARD_URL", "https://roshi.board.local").rstrip("/")
 ENVIRONMENT_URL = os.environ.get("ROSHI_ENVIRONMENT_URL", "https://roshi.env.local").rstrip("/")
 TRANSCRIPTION_URL = os.environ.get("ROSHI_TRANSCRIPTION_URL", "https://roshi.transcription.local").rstrip("/")
+EMISSARY_URL = os.environ.get("ROSHI_EMISSARY_URL", "https://roshi.emissary.local").rstrip("/")
+
+CANONICAL_HOSTNAMES: dict[str, str] = {
+    "roshi-server-manager-mcp": "roshi.servers.local",
+    "roshi-model-manager-mcp": "roshi.models.local",
+    "roshi-agent-board-mcp": "roshi.board.local",
+    "roshi-speech-mcp": "roshi.speech.local",
+    "roshi-environment-mcp": "roshi.env.local",
+    "roshi-transcription-mcp": "roshi.transcription.local",
+    "roshi-talkingparents-mcp": CANONICAL_HOSTNAME,
+    "roshi-emissary-mcp": "roshi.emissary.local",
+}
 
 ROSHI_LOCAL_CA_PATH = Path.home() / ".roshi-server-manager-mcp" / "certs" / "roshi-local-ca.crt"
 
@@ -41,6 +53,7 @@ _INTERNAL_FALLBACK_PORTS: dict[str, int] = {
     "roshi.speech.local": 8765,
     "roshi.env.local": 8795,
     "roshi.transcription.local": 8791,
+    "roshi.emissary.local": 8810,
     "roshi.talkingparents.local": DEFAULT_DASHBOARD_PORT,
 }
 
@@ -135,6 +148,70 @@ def is_speech_running() -> bool:
 def is_transcription_running() -> bool:
     res = _http_json("GET", f"{TRANSCRIPTION_URL}/api/v1/health", timeout=0.45)
     return bool(isinstance(res, dict) and res.get("status") == "ok")
+
+
+def is_emissary_running() -> bool:
+    res = _http_json("GET", f"{EMISSARY_URL}/api/v1/health", timeout=0.45)
+    return bool(isinstance(res, dict) and (res.get("status") == "ok" or res.get("ok") is True))
+
+
+def register_emissary_cadence_channel(
+    *,
+    channel: str,
+    label: str = "",
+    account: str = "",
+    burst_offsets: list[int] | None = None,
+    baseline_seconds: int | None = None,
+    min_delay_seconds: int | None = None,
+    enabled: bool = True,
+    probe_command: list[str] | None = None,
+    probe_timeout_seconds: int | None = None,
+) -> dict[str, Any]:
+    """Register or update an adaptive burst channel in `roshi-emissary-mcp` (gracefully optional)."""
+    if not is_emissary_running():
+        return {
+            "registered": False,
+            "emissary_online": False,
+            "opted_out_ok": True,
+            "emissary_url": EMISSARY_URL,
+            "local_hostname": "roshi.emissary.local",
+        }
+    payload: dict[str, Any] = {
+        "channel": str(channel or "talkingparents").strip().lower(),
+        "enabled": bool(enabled),
+    }
+    if label:
+        payload["label"] = str(label)
+    if account:
+        payload["account"] = str(account)
+    if burst_offsets is not None:
+        payload["burst_offsets"] = [int(x) for x in burst_offsets if int(x) > 0]
+    if baseline_seconds is not None:
+        payload["baseline_seconds"] = max(30, int(baseline_seconds))
+    if min_delay_seconds is not None:
+        payload["min_delay_seconds"] = max(1, int(min_delay_seconds))
+    if probe_command is not None:
+        payload["probe_command"] = [str(x) for x in probe_command if str(x).strip()]
+    if probe_timeout_seconds is not None:
+        payload["probe_timeout_seconds"] = max(15, int(probe_timeout_seconds))
+    res = _http_json("POST", f"{EMISSARY_URL}/api/v1/cadence/channel", payload=payload, timeout=1.5)
+    if isinstance(res, dict) and res.get("status") == "configured":
+        return {
+            "registered": True,
+            "emissary_online": True,
+            "emissary_url": EMISSARY_URL,
+            "local_hostname": "roshi.emissary.local",
+            "emancipated_agent": bool(res.get("emancipated_agent", False)),
+            "polling_allowed": bool(res.get("polling_allowed", False)),
+            "channel": res.get("channel"),
+        }
+    return {
+        "registered": False,
+        "emissary_online": True,
+        "emissary_url": EMISSARY_URL,
+        "local_hostname": "roshi.emissary.local",
+        "response": res,
+    }
 
 
 def _resolve_managed_launch_spec(port: int = DEFAULT_DASHBOARD_PORT) -> dict[str, Any]:
@@ -448,4 +525,5 @@ def get_ecosystem_status() -> dict[str, Any]:
         "agent_board": {"url": f"{AGENT_BOARD_URL}/", "online": is_agent_board_running()},
         "speech": {"url": f"{SPEECH_DAEMON_URL}/", "online": is_speech_running()},
         "transcription": {"url": f"{TRANSCRIPTION_URL}/", "online": is_transcription_running()},
+        "emissary": {"url": f"{EMISSARY_URL}/", "online": is_emissary_running()},
     }

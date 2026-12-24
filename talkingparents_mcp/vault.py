@@ -298,9 +298,13 @@ CREATE TABLE IF NOT EXISTS watch_rules (
     module TEXT NOT NULL DEFAULT 'messages',
     keyword TEXT DEFAULT '',
     sender_filter TEXT DEFAULT '',
+    thread_filter TEXT DEFAULT '',
     notify_speech INTEGER NOT NULL DEFAULT 1,
     notify_agent_board INTEGER NOT NULL DEFAULT 1,
     board_channel TEXT DEFAULT '#announcements',
+    cadence_json TEXT DEFAULT '{}',
+    auto_star_json TEXT DEFAULT '{}',
+    hot_thread INTEGER NOT NULL DEFAULT 0,
     enabled INTEGER NOT NULL DEFAULT 1,
     last_triggered_at TEXT DEFAULT '',
     created_at TEXT NOT NULL
@@ -355,6 +359,17 @@ class TalkingParentsVault:
     def _init_db(self) -> None:
         with self._connect() as conn:
             conn.executescript(SCHEMA_SQL)
+            existing_cols = {
+                str(r["name"]) for r in conn.execute("PRAGMA table_info(watch_rules)").fetchall()
+            }
+            for col_name, col_def in (
+                ("thread_filter", "TEXT DEFAULT ''"),
+                ("cadence_json", "TEXT DEFAULT '{}'"),
+                ("auto_star_json", "TEXT DEFAULT '{}'"),
+                ("hot_thread", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE watch_rules ADD COLUMN {col_name} {col_def}")
 
     def _policy(self) -> TalkingParentsPolicy:
         return load_policy(self.config_dir)
@@ -1342,17 +1357,36 @@ class TalkingParentsVault:
             return cur.rowcount > 0
 
     # --- Watch Rules ---
+    @staticmethod
+    def _decode_watch_rule(row: dict[str, Any]) -> dict[str, Any]:
+        out = dict(row)
+        try:
+            cadence_obj = json.loads(str(out.get("cadence_json") or "{}"))
+        except Exception:
+            cadence_obj = {}
+        try:
+            star_obj = json.loads(str(out.get("auto_star_json") or "{}"))
+        except Exception:
+            star_obj = {}
+        out["cadence"] = cadence_obj if isinstance(cadence_obj, dict) else {}
+        out["autoStar"] = star_obj if isinstance(star_obj, dict) else {}
+        out["hot_thread"] = bool(out.get("hot_thread"))
+        return out
+
     def upsert_watch_rule(self, rule: dict[str, Any]) -> dict[str, Any]:
         now = utc_now_iso()
         rid = str(rule.get("rule_id") or "").strip() or f"watch_{sha256_record({'n': rule.get('name'), 't': now})[:10]}"
+        cadence_obj = rule.get("cadence") if isinstance(rule.get("cadence"), dict) else {}
+        auto_star_obj = rule.get("autoStar") if isinstance(rule.get("autoStar"), dict) else {}
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO watch_rules (
-                    rule_id, name, module, keyword, sender_filter,
+                    rule_id, name, module, keyword, sender_filter, thread_filter,
                     notify_speech, notify_agent_board, board_channel,
+                    cadence_json, auto_star_json, hot_thread,
                     enabled, last_triggered_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     rid,
@@ -1360,20 +1394,29 @@ class TalkingParentsVault:
                     str(rule.get("module") or "messages"),
                     str(rule.get("keyword") or ""),
                     str(rule.get("sender_filter") or ""),
+                    str(rule.get("thread_filter") or ""),
                     1 if rule.get("notify_speech", True) else 0,
                     1 if rule.get("notify_agent_board", True) else 0,
                     str(rule.get("board_channel") or "#announcements"),
+                    json.dumps(cadence_obj, ensure_ascii=False),
+                    json.dumps(auto_star_obj, ensure_ascii=False),
+                    1 if rule.get("hot_thread", bool(rule.get("thread_filter"))) else 0,
                     1 if rule.get("enabled", True) else 0,
                     str(rule.get("last_triggered_at") or ""),
                     str(rule.get("created_at") or now),
                 ),
             )
-        return {"rule_id": rid, **rule}
+        return self.get_watch_rule(rid) or {"rule_id": rid, **rule}
+
+    def get_watch_rule(self, rule_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM watch_rules WHERE rule_id = ?", (rule_id,)).fetchone()
+            return self._decode_watch_rule(dict(row)) if row else None
 
     def list_watch_rules(self) -> list[dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM watch_rules ORDER BY created_at DESC").fetchall()
-            return [dict(r) for r in rows]
+            return [self._decode_watch_rule(dict(r)) for r in rows]
 
     def delete_watch_rule(self, rule_id: str) -> bool:
         with self._connect() as conn:

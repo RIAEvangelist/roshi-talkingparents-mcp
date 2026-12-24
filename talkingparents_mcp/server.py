@@ -37,7 +37,13 @@ from .talkingparents_api import (
 )
 from .twin_bridge_client import get_twin_bridge_status
 from .vault import TalkingParentsVault
-from .watcher import evaluate_watch_rules
+from .watcher import (
+    delete_watch_rule_with_hooks,
+    delta_probe_threads,
+    evaluate_watch_rules,
+    toggle_watch_rule_with_hooks,
+    upsert_watch_rule_with_hooks,
+)
 
 mcp = FastMCP(SERVICE_ID)
 
@@ -393,12 +399,21 @@ def manage_watch_rules(
     module: str = "messages",
     keyword: str = "",
     sender_filter: str = "",
+    thread_filter: str = "",
     notify_speech: bool = True,
     notify_agent_board: bool = True,
     board_channel: str = "#announcements",
     enabled: bool = True,
+    account_id: str = "default",
+    cadence: bool | dict[str, Any] = False,
+    auto_star: bool = False,
+    conversation_id: str | None = None,
+    hot_thread: bool = False,
+    hot_threads: list[str] | None = None,
+    force_all: bool = False,
+    delta_probe: bool = False,
 ) -> str:
-    """Manage TalkingParents watch rules (`list`, `upsert`, `delete`, `check_now`) that alert via Roshi Agent Board & Speech MCP."""
+    """Manage TalkingParents watch rules (`list`, `upsert`, `toggle`, `delete`, `check_now`, `delta_probe`) with optional Emissary cadence & auto_star hooks."""
     v = _vault()
     act = (action or "list").strip().lower()
     if act == "list":
@@ -406,25 +421,58 @@ def manage_watch_rules(
     if act == "upsert":
         return _j(
             {
-                "rule": v.upsert_watch_rule(
+                "rule": upsert_watch_rule_with_hooks(
+                    v,
                     {
                         "rule_id": rule_id,
                         "name": name or "TalkingParents Activity Watch",
                         "module": module,
                         "keyword": keyword,
                         "sender_filter": sender_filter,
+                        "thread_filter": thread_filter,
                         "notify_speech": notify_speech,
                         "notify_agent_board": notify_agent_board,
                         "board_channel": board_channel,
                         "enabled": enabled,
-                    }
+                    },
+                    account_id=account_id,
+                    cadence=cadence,
+                    auto_star=auto_star,
+                    conversation_id=conversation_id,
+                    hot_thread=hot_thread,
                 )
             }
         )
+    if act == "toggle":
+        if not rule_id:
+            return _j({"error": "action='toggle' requires rule_id."})
+        try:
+            return _j({"rule": toggle_watch_rule_with_hooks(v, rule_id, enabled)})
+        except LookupError as exc:
+            return _j({"error": str(exc)})
     if act == "delete":
-        return _j({"deleted": v.delete_watch_rule(rule_id), "rule_id": rule_id})
+        return _j(delete_watch_rule_with_hooks(v, rule_id))
+    if act == "delta_probe":
+        return _j(
+            delta_probe_threads(
+                v,
+                account_id=account_id,
+                run_live_check=True,
+                hot_threads=hot_threads or (),
+                force_all=force_all,
+            )
+        )
     if act == "check_now":
-        return _j(evaluate_watch_rules(v, run_live_check=True))
+        return _j(
+            evaluate_watch_rules(
+                v,
+                account_id=account_id,
+                run_live_check=True,
+                delta_probe=delta_probe,
+                hot_threads=hot_threads or (),
+                force_all=force_all,
+            )
+        )
     return _j({"error": f"Unknown action: {action}"})
 
 

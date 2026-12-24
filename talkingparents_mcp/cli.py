@@ -19,7 +19,7 @@ from .process_identity import apply_current_process_identity
 from .roshi_ecosystem import get_ecosystem_status
 from .talkingparents_api import connect_via_twin_bridge, get_session_health, sync_talkingparents_live
 from .vault import TalkingParentsVault
-from .watcher import evaluate_watch_rules
+from .watcher import delta_probe_threads, evaluate_watch_rules
 
 
 def _out(obj: Any) -> None:
@@ -68,8 +68,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_biff.add_argument("message")
     p_biff.add_argument("--subject", default="")
 
-    p_watch = sub.add_parser("watch", help="Check watch rules and emit coalesced alerts")
+    p_watch = sub.add_parser("watch", help="Check watch rules, run cheap delta probes, and emit coalesced alerts")
+    p_watch.add_argument("watch_action", nargs="?", choices=["check", "probe"], default="check")
+    p_watch.add_argument("--account", default="default")
     p_watch.add_argument("--offline", action="store_true")
+    p_watch.add_argument("--delta-probe", action="store_true")
+    p_watch.add_argument("--hot-thread", action="append", dest="hot_threads", default=[])
+    p_watch.add_argument("--force-all", action="store_true")
 
     p_pol = sub.add_parser("policy", help="Inspect, lock, unlock, or toggle read_only_mode on local safety policy")
     p_pol.add_argument("action", choices=["status", "lock", "unlock", "read-only-on", "read-only-off"])
@@ -157,7 +162,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "watch":
-        _out(evaluate_watch_rules(v, run_live_check=not args.offline))
+        if args.watch_action == "probe":
+            res = delta_probe_threads(
+                v,
+                account_id=args.account,
+                run_live_check=not args.offline,
+                hot_threads=args.hot_threads or (),
+                force_all=bool(args.force_all),
+            )
+            _out(res)
+            return 0 if res.get("status") == "ok" else 1
+        _out(
+            evaluate_watch_rules(
+                v,
+                account_id=args.account,
+                run_live_check=not args.offline,
+                delta_probe=bool(args.delta_probe),
+                hot_threads=args.hot_threads or (),
+                force_all=bool(args.force_all),
+            )
+        )
         return 0
 
     if args.cmd == "policy":
