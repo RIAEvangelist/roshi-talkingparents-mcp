@@ -18,6 +18,8 @@
   <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/security.html">Safety &amp; SHA-256 Integrity</a> ·
   <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/tools.html">MCP Tools</a> ·
   <a href="https://riaevangelist.github.io/roshi-talkingparents-mcp/setup.html">Setup &amp; CLI</a> ·
+  <a href="https://roshi.thewizardnexus.com/"><strong>Roshi Storefront</strong></a> &middot;
+  <a href="https://thewizardnexus.com/"><strong>The Wizard Nexus</strong></a> &middot;
   <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp"><strong>GitHub Repository</strong></a>
 </p>
 
@@ -33,7 +35,7 @@
 <p align="center">
   <strong>Available On:</strong>
   <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository</a> ·
-  <a href="https://pypi.org/project/roshi-talkingparents-mcp/">PyPI (planned)</a> ·
+  <a href="https://pypi.org/project/roshi-talkingparents-mcp/">PyPI</a> ·
   <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-talkingparents-mcp">Glama Directory</a>
 </p>
 
@@ -89,6 +91,20 @@ roshi-talkingparents-cli hosting open-dashboard
 - **Roshi Transcription MCP** (`https://roshi.transcription.local/`): Local GPU speaker diarization for vaulted Accountable Calling recordings.
 - **Roshi Agent Board & Speech MCP** (`https://roshi.board.local/` / `https://roshi.speech.local/`): Coalesced watch-rule alerts for new TalkingParents activity.
 
+## Accessibility & Internationalization (WAI-ARIA 1.2 + 10 Locales)
+
+The documentation site and local status/intranet UI ([`site/app.js`](site/app.js), [`talkingparents_mcp/dashboard.py`](talkingparents_mcp/dashboard.py), [`talkingparents_mcp/hosting.py`](talkingparents_mcp/hosting.py), [`talkingparents_mcp/lan_share.py`](talkingparents_mcp/lan_share.py)) provide accessible, localized interfaces:
+- **WAI-ARIA 1.2 & Keyboard Ergonomics:** Semantic landmarks, skip-to-content navigation, accessible labels/status announcements, responsive mobile layouts, and keyboard focus management.
+- **10 Languages with RTL Support (`Intl.Locale`):** Browser auto-detection and switcher support for `en`, `es`, `zh-Hans`, `hi`, `ar` (RTL `dir="rtl"`), `pt`, `fr`, `ja`, `ko`, `de`.
+
+## The Wizard Nexus & Roshi Ecosystem
+
+**Roshi's TalkingParents MCP** (`v0.1.0`) is built by **RIAEvangelist (Roshi)** as part of **The Wizard Nexus (TWiN)** local-first family-court evidence archive and de-escalation ecosystem:
+- **The Wizard Nexus:** [https://thewizardnexus.com/](https://thewizardnexus.com/) | **Technology & Architecture:** [https://thewizardnexus.com/technology.html](https://thewizardnexus.com/technology.html)
+- **Roshi MCP Environment & Storefront:** [https://roshi.thewizardnexus.com/](https://roshi.thewizardnexus.com/)
+- **Companion TWiN Platforms:** **Redress** ([https://redress.thewizardnexus.com/](https://redress.thewizardnexus.com/)) | **Sentinel** ([https://sentinel.thewizardnexus.com/](https://sentinel.thewizardnexus.com/)) | **PreCrisis** ([https://precrisis.ai/](https://precrisis.ai/))
+- **Documentation Site:** [https://riaevangelist.github.io/roshi-talkingparents-mcp/](https://riaevangelist.github.io/roshi-talkingparents-mcp/)
+
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+MIT License. See [LICENSE](LICENSE). Commercial storefront and ecosystem information: [https://roshi.thewizardnexus.com/](https://roshi.thewizardnexus.com/).
