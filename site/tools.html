@@ -13,22 +13,29 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="stylesheet" href="style.css" />
+  <script src="app.js" defer></script>
 </head>
 <body>
-<nav class="nav">
+<a class="skip-link" href="#main-content" data-i18n="skip_to_main">Skip to main content</a>
+<header>
+<nav class="nav" aria-label="Primary navigation">
   <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi TalkingParents Logo" />Roshi's TalkingParents MCP</a>
   <div class="nav-links">
-    <a href="index.html">Overview</a>
-    <a href="modules.html">All 9 Modules</a>
-    <a href="security.html">Safety &amp; SHA-256</a>
-    <a class="active" href="tools.html">MCP Tools</a>
-    <a href="setup.html">Setup &amp; CLI</a>
-    <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub ↗</a>
+    <a href="index.html" data-i18n="nav_home">Overview</a>
+    <a href="modules.html" data-i18n="nav_modules">All 9 Modules</a>
+    <a href="security.html" data-i18n="nav_security">Safety &amp; SHA-256</a>
+    <a class="active" aria-current="page" href="tools.html" data-i18n="nav_tools">MCP Tools</a>
+    <a href="setup.html" data-i18n="nav_setup">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp" data-i18n="nav_github">GitHub ↗</a>
+    <label class="sr-only" for="site-lang-select" data-i18n="lang_label">Language</label>
+    <select id="site-lang-select" class="site-lang-select" aria-label="Language"></select>
   </div>
 </nav>
-<main class="wrap">
+</header>
+<main id="main-content" class="wrap" tabindex="-1">
   <h1>MCP Tools Reference (26 Tools)</h1>
   <p style="color:var(--muted);">All tools run locally on your own hardware over <code>stdio</code> or Streamable HTTP with zero external cloud dependencies beyond TalkingParents itself.</p>
+  <div class="table-wrap">
   <table>
     <thead>
       <tr><th>Tool</th><th>Purpose</th></tr>
@@ -53,6 +60,7 @@
       <tr><td><code>manage_hosting</code> / <code>open_dashboard</code></td><td>Switch Local-Only vs Bearer-authenticated Intranet (LAN) mode and launch Studio at <code>https://roshi.talkingparents.local/</code>.</td></tr>
     </tbody>
   </table>
+  </div>
   <footer>
     <span><a href="security.html">← Safety &amp; SHA-256</a> · <a href="https://github.com/RIAEvangelist/roshi-talkingparents-mcp">GitHub Repository</a></span>
     <span><a href="setup.html">Setup &amp; CLI →</a></span>

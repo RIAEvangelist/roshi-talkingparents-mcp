@@ -86,10 +86,25 @@ DASHBOARD_HTML = r"""<!doctype html>
     }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0; padding: 0; height: 100vh; overflow: hidden;
+      margin: 0; padding: 0; height: 100vh; overflow: hidden; max-inline-size: 100%; overflow-x: hidden;
       background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       font-size: 13.5px;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .skip-link {
+      position: absolute; inset-inline-start: 12px; top: -120px; z-index: 9999;
+      background: var(--gold-bright); color: #08101c; padding: 8px 14px; border-radius: 8px;
+      font-weight: 700; font-size: 12.5px; text-decoration: none;
+    }
+    .skip-link:focus { top: 10px; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .nav-item {
+      width: 100%; text-align: start; background: transparent; font-family: inherit;
+      border: 1px solid transparent; color: var(--text);
     }
     body.theater .left-rail, body.theater .right-rail, body.theater .splitter { display: none !important; }
     .app-shell { display: flex; flex-direction: column; height: 100vh; }
@@ -231,9 +246,22 @@ DASHBOARD_HTML = r"""<!doctype html>
       width: 440px; max-width: 92vw; background: var(--bg-panel); border: 1px solid var(--gold);
       border-radius: 14px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
     }
+    .main-pane, .pane-scroll, .card, .search-wrap, .stats-grid { min-width: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+    @media (max-width: 900px) {
+      html, body { height: auto; min-height: 100vh; overflow-y: auto; }
+      .app-shell { height: auto; min-height: 100vh; }
+      .topbar { height: auto; flex: 0 0 auto; flex-wrap: wrap; padding: 10px 12px; }
+      .search-wrap { flex: 1 1 100%; max-width: none; }
+      .top-actions { flex-wrap: wrap; }
+      .brand-title, .brand-sub { white-space: normal; }
+      .studio-grid { flex-direction: column; overflow: visible; }
+      .left-rail, .right-rail { width: 100%; min-width: 0; max-width: none; border-right: none; border-left: none; }
+      .splitter { display: none; }
+    }
   </style>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 <div class="app-shell">
   <header class="topbar">
     <div class="brand">
@@ -244,45 +272,46 @@ DASHBOARD_HTML = r"""<!doctype html>
       </div>
     </div>
     <div class="search-wrap">
+      <label class="sr-only" for="globalSearch">Search TalkingParents vault</label>
       <input id="globalSearch" type="text" placeholder="Full-text FTS5 search across messages, calls, calendar, payments, PDFs..." />
-      <button class="btn btn-cyan" onclick="runGlobalSearch()">Search</button>
+      <button type="button" class="btn btn-cyan" onclick="runGlobalSearch()">Search</button>
     </div>
     <div class="top-actions">
-      <span id="hostingBadge" class="pill ok">LOCAL ONLY</span>
-      <span id="sessionBadge" class="pill warn">Checking...</span>
-      <button class="btn" title="Toggle Left Panel" onclick="togglePanel('left')">◧</button>
-      <button class="btn" title="Toggle Right Inspector" onclick="togglePanel('right')">◨</button>
-      <button class="btn" title="Theater Mode (T)" onclick="toggleTheater()">Theater</button>
-      <button class="btn" title="Fullscreen (F)" onclick="toggleFullscreen()">Fullscreen</button>
-      <button class="btn btn-cyan" id="installAppBtn" style="display:none;" onclick="openInstallModal()">Install App</button>
-      <button class="btn btn-gold" onclick="triggerSync()">Sync Live</button>
+      <span id="hostingBadge" class="pill ok" role="status" aria-live="polite">LOCAL ONLY</span>
+      <span id="sessionBadge" class="pill warn" role="status" aria-live="polite">Checking...</span>
+      <button type="button" class="btn" title="Toggle Left Panel" aria-label="Toggle Left Panel" onclick="togglePanel('left')">◧</button>
+      <button type="button" class="btn" title="Toggle Right Inspector" aria-label="Toggle Right Inspector" onclick="togglePanel('right')">◨</button>
+      <button type="button" class="btn" title="Theater Mode (T)" onclick="toggleTheater()">Theater</button>
+      <button type="button" class="btn" title="Fullscreen (F)" onclick="toggleFullscreen()">Fullscreen</button>
+      <button type="button" class="btn btn-cyan" id="installAppBtn" style="display:none;" onclick="openInstallModal()">Install App</button>
+      <button type="button" class="btn btn-gold" onclick="triggerSync()">Sync Live</button>
     </div>
   </header>
 
   <div class="studio-grid">
-    <aside id="leftRail" class="left-rail">
+    <aside id="leftRail" class="left-rail" role="tablist" aria-label="TalkingParents sections">
       <div class="nav-group">Communication</div>
-      <div class="nav-item active" data-tab="overview" onclick="switchTab('overview')"><span>Overview</span><span class="nav-count" id="cnt-overview">9</span></div>
-      <div class="nav-item" data-tab="messages" onclick="switchTab('messages')"><span>Messages</span><span class="nav-count" id="cnt-threads">0</span></div>
-      <div class="nav-item" data-tab="calling" onclick="switchTab('calling')"><span>Accountable Calling</span><span class="nav-count" id="cnt-calls">0</span></div>
-      <div class="nav-item" data-tab="calendar" onclick="switchTab('calendar')"><span>Shared Calendar</span><span class="nav-count" id="cnt-calendar">0</span></div>
+      <button type="button" id="nav-overview" role="tab" aria-selected="true" aria-controls="mainContent" tabindex="0" class="nav-item active" data-tab="overview" onclick="switchTab('overview')"><span>Overview</span><span class="nav-count" id="cnt-overview">9</span></button>
+      <button type="button" id="nav-messages" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="messages" onclick="switchTab('messages')"><span>Messages</span><span class="nav-count" id="cnt-threads">0</span></button>
+      <button type="button" id="nav-calling" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="calling" onclick="switchTab('calling')"><span>Accountable Calling</span><span class="nav-count" id="cnt-calls">0</span></button>
+      <button type="button" id="nav-calendar" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="calendar" onclick="switchTab('calendar')"><span>Shared Calendar</span><span class="nav-count" id="cnt-calendar">0</span></button>
 
       <div class="nav-group">Finance &amp; Records</div>
-      <div class="nav-item" data-tab="payments" onclick="switchTab('payments')"><span>Payments (Read-Only)</span><span class="nav-count" id="cnt-payments">0</span></div>
-      <div class="nav-item" data-tab="info_library" onclick="switchTab('info_library')"><span>Info Library</span><span class="nav-count" id="cnt-info">0</span></div>
-      <div class="nav-item" data-tab="journal" onclick="switchTab('journal')"><span>Personal Journal</span><span class="nav-count" id="cnt-journal">0</span></div>
-      <div class="nav-item" data-tab="vault_files" onclick="switchTab('vault_files')"><span>Vault Files</span><span class="nav-count" id="cnt-vault">0</span></div>
-      <div class="nav-item" data-tab="records" onclick="switchTab('records')"><span>PDF Records &amp; Export</span><span class="nav-count" id="cnt-records">0</span></div>
+      <button type="button" id="nav-payments" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="payments" onclick="switchTab('payments')"><span>Payments (Read-Only)</span><span class="nav-count" id="cnt-payments">0</span></button>
+      <button type="button" id="nav-info_library" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="info_library" onclick="switchTab('info_library')"><span>Info Library</span><span class="nav-count" id="cnt-info">0</span></button>
+      <button type="button" id="nav-journal" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="journal" onclick="switchTab('journal')"><span>Personal Journal</span><span class="nav-count" id="cnt-journal">0</span></button>
+      <button type="button" id="nav-vault_files" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="vault_files" onclick="switchTab('vault_files')"><span>Vault Files</span><span class="nav-count" id="cnt-vault">0</span></button>
+      <button type="button" id="nav-records" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="records" onclick="switchTab('records')"><span>PDF Records &amp; Export</span><span class="nav-count" id="cnt-records">0</span></button>
 
       <div class="nav-group">Safety &amp; Ecosystem</div>
-      <div class="nav-item" data-tab="policy" onclick="switchTab('policy')"><span>Safety &amp; Policy</span><span class="nav-count" id="cnt-policy">BIFF</span></div>
-      <div class="nav-item" data-tab="connect" onclick="switchTab('connect')"><span>Connect &amp; LAN Share</span><span class="nav-count">QR</span></div>
+      <button type="button" id="nav-policy" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="policy" onclick="switchTab('policy')"><span>Safety &amp; Policy</span><span class="nav-count" id="cnt-policy">BIFF</span></button>
+      <button type="button" id="nav-connect" role="tab" aria-selected="false" aria-controls="mainContent" tabindex="-1" class="nav-item" data-tab="connect" onclick="switchTab('connect')"><span>Connect &amp; LAN Share</span><span class="nav-count">QR</span></button>
     </aside>
 
     <div id="splitLeft" class="splitter" title="Drag to resize · Double-click to reset"></div>
 
-    <main class="main-pane">
-      <div id="mainContent" class="pane-scroll"></div>
+    <main id="main-content" tabindex="-1" class="main-pane">
+      <div id="mainContent" role="tabpanel" tabindex="-1" class="pane-scroll"></div>
     </main>
 
     <div id="splitRight" class="splitter" title="Drag to resize · Double-click to reset"></div>
@@ -453,8 +482,76 @@ async function refreshOverview() {
 
 function switchTab(tab) {
   STATE.tab = tab;
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === tab));
+  document.querySelectorAll('.nav-item').forEach(n => {
+    const active = n.dataset.tab === tab;
+    n.classList.toggle('active', active);
+    n.setAttribute('aria-selected', active ? 'true' : 'false');
+    n.setAttribute('tabindex', active ? '0' : '-1');
+  });
   renderCurrentTab();
+}
+
+(function initTabKeyboard() {
+  const rail = document.getElementById('leftRail');
+  if (!rail) return;
+  rail.addEventListener('keydown', (e) => {
+    const tabs = Array.from(rail.querySelectorAll('.nav-item[role="tab"]'));
+    if (!tabs.length) return;
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    const isRtl = document.documentElement.dir === 'rtl';
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (idx + (isRtl ? tabs.length - 1 : 1)) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (idx + (isRtl ? 1 : tabs.length - 1)) % tabs.length;
+    else if (e.key === 'ArrowDown') next = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowUp') next = (idx + tabs.length - 1) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      const target = tabs[next];
+      switchTab(target.dataset.tab);
+      target.focus();
+    }
+  });
+})();
+
+function syncTalkingParentsLocale() {
+  const supported = ['en','es','zh-Hans','hi','ar','pt','fr','ja','ko','de'];
+  const norm = (raw) => {
+    if (!raw || typeof raw !== 'string') return null;
+    const t = raw.trim();
+    const ex = supported.find(s => s.toLowerCase() === t.toLowerCase());
+    if (ex) return ex;
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {
+        const loc = new Intl.Locale(t);
+        const base = (loc.language || '').toLowerCase();
+        if (base === 'zh') return 'zh-Hans';
+        if (supported.includes(base)) return base;
+      }
+    } catch (_) {}
+    const p = t.toLowerCase().split(/[-_]/)[0];
+    if (p === 'zh') return 'zh-Hans';
+    return supported.includes(p) ? p : null;
+  };
+  let q = null;
+  try {
+    const m = (window.location.search || '').match(/[?&]lang=([^&]+)/);
+    if (m && m[1]) q = norm(decodeURIComponent(m[1]));
+  } catch (_) {}
+  let saved = null;
+  try { saved = norm(window.localStorage.getItem('roshi_talkingparents_site_lang')); } catch (_) {}
+  let navPick = null;
+  const prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+  for (const tag of (prefs || [])) {
+    navPick = norm(tag);
+    if (navPick) break;
+  }
+  const chosen = q || saved || navPick || 'en';
+  document.documentElement.lang = chosen;
+  document.documentElement.dir = chosen === 'ar' ? 'rtl' : 'ltr';
+  if (q) { try { window.localStorage.setItem('roshi_talkingparents_site_lang', chosen); } catch (_) {} }
 }
 
 async function renderCurrentTab() {
@@ -732,6 +829,7 @@ async function checkAppInstallPrompt() {
   } catch {}
 }
 
+syncTalkingParentsLocale();
 restorePanels();
 setupSplitter('splitLeft', 'left', 248, 170, 380);
 setupSplitter('splitRight', 'right', 340, 240, 520);
